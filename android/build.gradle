@@ -66,6 +66,9 @@ dependencies {
     implementation "androidx.camera:camera-lifecycle:$camerax_version"
     implementation "androidx.camera:camera-view:$camerax_version"
 
+    // Optional eyewear tracking; model provided by Google Play services.
+    implementation "com.google.android.gms:play-services-mlkit-face-detection:17.1.0"
+
     // Native ARCore floor placement for user-selected GLB models.
     implementation "com.google.ar:core:1.54.0"
 
