@@ -1,5 +1,9 @@
 ## 0.0.9
 
+- Add experimental unified ArVirtualTryOn target API for wrists, hands, fingers, feet, ankles and rigid body accessories on Android and Web.
+- Add MediaPipe Hand/Pose Landmarker tracking, target-side selection, smoothed 3D transforms, rear/front camera selection and local/remote GLB support.
+- Android body mode uses an isolated WebView sharing the browser engine; native ARCore Face/Floor paths are retained. Foot mode requires sufficient body visibility; sizing, occlusion and cloth simulation are not implemented.
+
 - Add HTTPS remote GLB loading for Android Face AR and Floor AR, with timeout, 50 MiB limit and GLB 2.0 header validation.
 - Add experimental Flutter Web camera preview, PNG overlay and MediaPipe-based face tracking.
 - Add experimental browser GLB Face AR using Three.js and WebXR surface placement on supported devices.
