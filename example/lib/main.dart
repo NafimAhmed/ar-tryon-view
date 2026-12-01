@@ -32,6 +32,9 @@ class DemoScreen extends StatefulWidget {
 class _DemoScreenState extends State<DemoScreen> {
   ArTryOnController? _controller;
   bool _starting = false;
+  ArTarget _target = ArTarget.leftWrist;
+  ArTryOnCamera _bodyCamera = ArTryOnCamera.rear;
+  bool _bodyBusy = false;
 
   Future<void> _startCamera() async {
     if (!mounted || _starting) return;
@@ -132,6 +135,43 @@ class _DemoScreenState extends State<DemoScreen> {
     }
   }
 
+  Future<void> _bodyTryOn({required bool remote}) async {
+    if (_bodyBusy) return;
+    setState(() => _bodyBusy = true);
+    try {
+      final target = _target;
+      final camera = _bodyCamera;
+      if (remote) {
+        var url = '';
+        final selected = await showDialog<String>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Body AR model URL'),
+            content: TextField(
+              keyboardType: TextInputType.url,
+              onChanged: (value) => url = value,
+              decoration: const InputDecoration(hintText: 'https://example.com/model.glb'),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+              FilledButton(onPressed: () => Navigator.pop(context, url.trim()), child: const Text('Open')),
+            ],
+          ),
+        );
+        if (selected == null || selected.isEmpty || !mounted) return;
+        await ArVirtualTryOn.openUrl(url: selected, target: target, camera: camera);
+      } else {
+        await ArVirtualTryOn.pickAndOpen(target: target, camera: camera);
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Body AR: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _bodyBusy = false);
+    }
+  }
+
   @override
   void dispose() {
     _controller?.dispose();
@@ -220,6 +260,41 @@ class _DemoScreenState extends State<DemoScreen> {
                     onPressed: ArFacePlacement.isSupported ? () => _openRemote(face: true) : null,
                     icon: const Icon(Icons.link),
                     label: const Text('Open Face AR from URL'),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text('4. Hand, Foot & Body AR (experimental)',
+                    style: TextStyle(fontWeight: FontWeight.w700)),
+                  DropdownButton<ArTarget>(
+                    isExpanded: true,
+                    value: _target,
+                    items: ArTarget.values.where((t) =>
+                      t != ArTarget.face && t != ArTarget.nose &&
+                      t != ArTarget.floor && t != ArTarget.wall).map((t) =>
+                      DropdownMenuItem(value: t, child: Text(t.name))).toList(),
+                    onChanged: _bodyBusy ? null : (value) {
+                      if (value != null) setState(() => _target = value);
+                    },
+                  ),
+                  DropdownButton<ArTryOnCamera>(
+                    isExpanded: true,
+                    value: _bodyCamera,
+                    items: ArTryOnCamera.values.map((c) =>
+                      DropdownMenuItem(value: c, child: Text('${c.name} camera'))).toList(),
+                    onChanged: _bodyBusy ? null : (value) {
+                      if (value != null) setState(() => _bodyCamera = value);
+                    },
+                  ),
+                  FilledButton.icon(
+                    onPressed: ArVirtualTryOn.isSupported && !_bodyBusy
+                      ? () => _bodyTryOn(remote: false) : null,
+                    icon: const Icon(Icons.back_hand),
+                    label: const Text('Choose GLB for selected body part'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: ArVirtualTryOn.isSupported && !_bodyBusy
+                      ? () => _bodyTryOn(remote: true) : null,
+                    icon: const Icon(Icons.link),
+                    label: const Text('Open body AR from URL'),
                   ),
                   OutlinedButton(
                     onPressed: ArTryOnView.isSupported ? _startCamera : null,
