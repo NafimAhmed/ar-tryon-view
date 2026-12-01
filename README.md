@@ -91,10 +91,8 @@ To use the new features in this README before publication, add the Git dependenc
 dependencies:
   flutter:
     sdk: flutter
-  ar_tryon_view:
-    git:
-      url: https://github.com/NafimAhmed/ar-tryon-view.git
-      ref: improve/package-quality-and-ar-api
+  ar_tryon_view: 0.0.8
+    
 ```
 
 ```bash
