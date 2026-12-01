@@ -10,14 +10,14 @@ final _previews = <_WebPreviewState>{};
 html.IFrameElement? _active;
 
 String _page(String mode, [bool trackFace = false]) {
-  final base = Uri.parse(html.document.baseUri ?? html.window.location.href);
+  final base = Uri.base.resolve(html.document.querySelector('base')?.getAttribute('href') ?? './');
   return base.resolve('assets/packages/ar_tryon_view/web/ar.html')
       .replace(queryParameters: {'mode': mode, 'track': '$trackFace'}).toString();
 }
 
 void _configure(html.IFrameElement frame, String mode, [bool track = false]) {
+  frame.setAttribute('allow', 'camera; xr-spatial-tracking; fullscreen');
   frame
-    ..allow = 'camera; xr-spatial-tracking; fullscreen'
     ..src = _page(mode, track)
     ..style.border = '0'
     ..style.width = '100%'
