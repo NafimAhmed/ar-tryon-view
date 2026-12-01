@@ -33,7 +33,7 @@ class _DemoScreenState extends State<DemoScreen> {
   bool _starting = false;
 
   Future<void> _startCamera() async {
-    if (_starting) return;
+    if (!mounted || _starting) return;
     _starting = true;
 
     try {
@@ -70,6 +70,7 @@ class _DemoScreenState extends State<DemoScreen> {
 
   Future<void> _placeGlb() async {
     try {
+      await _controller?.stop();
       final file = await ArGlbPlacement.pickGlb();
       if (file == null) return;
 
@@ -102,6 +103,7 @@ class _DemoScreenState extends State<DemoScreen> {
         children: [
           Expanded(
             child: ArTryOnView(
+              trackFace: ArTryOnView.supportsFaceTracking,
               onCreated: (controller) {
                 _controller = controller;
                 WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -118,7 +120,9 @@ class _DemoScreenState extends State<DemoScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const Text(
-                    '1. PNG face overlay',
+                    ArTryOnView.supportsFaceTracking
+                        ? '1. Experimental eyewear tracking'
+                        : '1. PNG camera overlay',
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 8),
@@ -146,7 +150,7 @@ class _DemoScreenState extends State<DemoScreen> {
                   ),
                   const SizedBox(height: 8),
                   FilledButton.icon(
-                    onPressed: _placeGlb,
+                    onPressed: ArGlbPlacement.isSupported ? _placeGlb : null,
                     icon: const Icon(Icons.view_in_ar),
                     label: const Text('Choose .glb and place in AR'),
                   ),
