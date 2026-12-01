@@ -52,7 +52,7 @@ public final class ArFaceActivity extends Activity implements GLSurfaceView.Rend
     private final float[] view = new float[16];
     private final float[] projection = new float[16];
     private final float[] poseMatrix = new float[16];
-    private String lastStatus = "";
+    private volatile String lastStatus = "";
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -73,7 +73,7 @@ public final class ArFaceActivity extends Activity implements GLSurfaceView.Rend
         surface = new GLSurfaceView(this);
         surface.setPreserveEGLContextOnPause(true);
         surface.setEGLContextClientVersion(2);
-        surface.setEGLConfigChooser(8, 8, 8, 8, 24, 0);
+        surface.setEGLConfigChooser(8, 8, 8, 8, 16, 0);
         surface.setRenderer(this);
         surface.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
         root.addView(surface, new FrameLayout.LayoutParams(-1, -1));
@@ -263,9 +263,10 @@ public final class ArFaceActivity extends Activity implements GLSurfaceView.Rend
     }
 
     private void showStatus(String text) {
+        if (text.equals(lastStatus)) return;
+        lastStatus = text;
         runOnUiThread(() -> {
-            if (!text.equals(lastStatus) && !isFinishing()) {
-                lastStatus = text;
+            if (!isFinishing() && !isDestroyed() && text.equals(lastStatus)) {
                 status.setText(text);
             }
         });
