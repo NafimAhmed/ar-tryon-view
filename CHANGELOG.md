@@ -1,3 +1,10 @@
+## 0.0.7
+
+- AR integrated with Flutter plugin.
+
+
+
+
 ## 0.0.6
 
 - Added Android native ARCore GLB floor placement.
