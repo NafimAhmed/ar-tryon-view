@@ -199,6 +199,11 @@ class ArTryonViewPlugin :
     val modelUri = args?.get("modelUri") as? String
     val modelSizeM = (args?.get("modelSizeM") as? Number)?.toFloat() ?: 0.55f
 
+    if (!modelSizeM.isFinite() || modelSizeM <= 0f) {
+      result.error("INVALID_MODEL_SIZE", "Model size must be positive and finite.", null)
+      return
+    }
+
     if (modelUri.isNullOrBlank()) {
       result.error("MODEL_REQUIRED", "Choose a .glb model first.", null)
       return
@@ -383,7 +388,7 @@ private class ArTryOnPlatformView(
     if (trackFace) effectView.visibility = View.GONE
   }
 
-  @androidx.camera.core.ExperimentalGetImage
+  @androidx.annotation.OptIn(androidx.camera.core.ExperimentalGetImage::class)
   private fun analyzeFace(frame: ImageProxy, token: Int) {
     val mediaImage = frame.image
     val activeDetector = detector
@@ -391,9 +396,9 @@ private class ArTryOnPlatformView(
       frame.close()
       return
     }
-    val source = transformFactory.getOutputTransform(frame)
-    val input = InputImage.fromMediaImage(mediaImage, frame.imageInfo.rotationDegrees)
     try {
+      val source = transformFactory.getOutputTransform(frame)
+      val input = InputImage.fromMediaImage(mediaImage, frame.imageInfo.rotationDegrees)
       activeDetector.process(input)
         .addOnSuccessListener(mainExecutor) { faces ->
           if (disposed || token != generation || !hasEffect) return@addOnSuccessListener
@@ -566,6 +571,7 @@ private class ArTryOnPlatformView(
 
         result.success(null)
       } catch (e: Exception) {
+        stopPreview()
         result.error("CAMERA_START_FAILED", e.message, null)
       }
     }, ContextCompat.getMainExecutor(context))
