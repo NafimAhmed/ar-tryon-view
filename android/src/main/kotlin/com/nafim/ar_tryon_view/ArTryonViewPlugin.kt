@@ -6,6 +6,18 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
+import androidx.camera.core.UseCaseGroup
+import androidx.camera.view.transform.CoordinateTransform
+import androidx.camera.view.transform.ImageProxyTransformFactory
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.face.FaceDetection
+import com.google.mlkit.vision.face.FaceDetectorOptions
+import com.google.mlkit.vision.face.FaceLandmark
+import kotlin.math.atan2
+import kotlin.math.hypot
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Log
@@ -278,7 +290,8 @@ private class ArTryOnViewFactory(
 ) : PlatformViewFactory(StandardMessageCodec.INSTANCE) {
 
   override fun create(context: Context, viewId: Int, args: Any?): PlatformView {
-    return ArTryOnPlatformView(context, messenger, viewId, activityProvider)
+    return ArTryOnPlatformView(context, messenger, viewId, activityProvider,
+      (args as? Map<*, *>)?.get("trackFace") == true)
   }
 }
 
@@ -286,7 +299,8 @@ private class ArTryOnPlatformView(
   private val context: Context,
   messenger: BinaryMessenger,
   viewId: Int,
-  private val activityProvider: () -> Activity?
+  private val activityProvider: () -> Activity?,
+  private val trackFace: Boolean
 ) : PlatformView, MethodChannel.MethodCallHandler {
 
   private val TAG = "ArTryOn"
@@ -303,12 +317,28 @@ private class ArTryOnPlatformView(
   private val effectView = ImageView(context).apply {
     visibility = View.GONE
     alpha = 1.0f
-    scaleType = ImageView.ScaleType.FIT_CENTER
+    scaleType = if (trackFace) ImageView.ScaleType.MATRIX else ImageView.ScaleType.FIT_CENTER
     setBackgroundColor(0x00000000)
   }
 
   private val channel = MethodChannel(messenger, "ar_tryon_view/method_$viewId")
   private var cameraProvider: ProcessCameraProvider? = null
+  private var preview: Preview? = null
+  private var analysis: ImageAnalysis? = null
+  private var generation = 0
+  private var disposed = false
+  private var hasEffect = false
+  private var lastPose: FloatArray? = null
+  private val mainExecutor = ContextCompat.getMainExecutor(context)
+  private val detector = if (trackFace) FaceDetection.getClient(
+    FaceDetectorOptions.Builder()
+      .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
+      .setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_ALL)
+      .build()
+  ) else null
+  private val transformFactory = ImageProxyTransformFactory().apply {
+    setUsingRotationDegrees(true)
+  }
 
   init {
     channel.setMethodCallHandler(this)
@@ -333,12 +363,99 @@ private class ArTryOnPlatformView(
   override fun getView(): View = container
 
   override fun dispose() {
+    if (disposed) return
+    disposed = true
     channel.setMethodCallHandler(null)
-    try {
-      cameraProvider?.unbindAll()
-    } catch (_: Exception) {
-    }
+    stopPreview()
+    detector?.close()
+    effectView.setImageDrawable(null)
     cameraProvider = null
+  }
+
+  private fun stopPreview() {
+    generation++
+    analysis?.clearAnalyzer()
+    preview?.let { cameraProvider?.unbind(it) }
+    analysis?.let { cameraProvider?.unbind(it) }
+    preview = null
+    analysis = null
+    lastPose = null
+    if (trackFace) effectView.visibility = View.GONE
+  }
+
+  @androidx.camera.core.ExperimentalGetImage
+  private fun analyzeFace(frame: ImageProxy, token: Int) {
+    val mediaImage = frame.image
+    val activeDetector = detector
+    if (mediaImage == null || activeDetector == null || disposed || token != generation) {
+      frame.close()
+      return
+    }
+    val source = transformFactory.getOutputTransform(frame)
+    val input = InputImage.fromMediaImage(mediaImage, frame.imageInfo.rotationDegrees)
+    try {
+      activeDetector.process(input)
+        .addOnSuccessListener(mainExecutor) { faces ->
+          if (disposed || token != generation || !hasEffect) return@addOnSuccessListener
+          val face = faces.maxByOrNull { it.boundingBox.width() * it.boundingBox.height() }
+          val left = face?.getLandmark(FaceLandmark.LEFT_EYE)?.position
+          val right = face?.getLandmark(FaceLandmark.RIGHT_EYE)?.position
+          val target = previewView.outputTransform
+          if (left == null || right == null || target == null) {
+            hideTrackedEffect()
+            return@addOnSuccessListener
+          }
+          try {
+            val points = floatArrayOf(left.x, left.y, right.x, right.y)
+            CoordinateTransform(source, target).mapPoints(points)
+            updateEyewear(points)
+          } catch (e: Exception) {
+            hideTrackedEffect()
+          }
+        }
+        .addOnFailureListener(mainExecutor) {
+          if (token == generation) hideTrackedEffect()
+          Log.w(TAG, "Face tracking unavailable", it)
+        }
+        .addOnCompleteListener(mainExecutor) { frame.close() }
+    } catch (e: Exception) {
+      frame.close()
+      hideTrackedEffect()
+    }
+  }
+
+  private fun hideTrackedEffect() {
+    lastPose = null
+    effectView.visibility = View.GONE
+  }
+
+  private fun updateEyewear(points: FloatArray) {
+    val drawable = effectView.drawable ?: return
+    if (drawable.intrinsicWidth <= 0 || drawable.intrinsicHeight <= 0) return
+    val a = if (points[0] <= points[2]) 0 else 2
+    val b = if (a == 0) 2 else 0
+    val dx = points[b] - points[a]
+    val dy = points[b + 1] - points[a + 1]
+    val width = hypot(dx, dy) * 2.0f
+    if (!width.isFinite() || width < 1f) { hideTrackedEffect(); return }
+    val pose = floatArrayOf(
+      (points[0] + points[2]) / 2f,
+      (points[1] + points[3]) / 2f,
+      width,
+      Math.toDegrees(atan2(dy, dx).toDouble()).toFloat()
+    )
+    lastPose?.let { old ->
+      for (i in pose.indices) pose[i] = old[i] * 0.65f + pose[i] * 0.35f
+    }
+    lastPose = pose
+    val scale = pose[2] / drawable.intrinsicWidth
+    effectView.imageMatrix = Matrix().apply {
+      postTranslate(-drawable.intrinsicWidth / 2f, -drawable.intrinsicHeight / 2f)
+      postScale(scale, scale)
+      postRotate(pose[3])
+      postTranslate(pose[0], pose[1])
+    }
+    effectView.visibility = View.VISIBLE
   }
 
   override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -346,7 +463,7 @@ private class ArTryOnPlatformView(
       "start" -> startCamera(result)
 
       "stop" -> {
-        cameraProvider?.unbindAll()
+        stopPreview()
         result.success(null)
       }
 
@@ -357,19 +474,24 @@ private class ArTryOnPlatformView(
           val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
           if (bmp != null) {
             effectView.setImageBitmap(bmp)
-            effectView.visibility = View.VISIBLE
+            hasEffect = true
+            if (!trackFace) effectView.visibility = View.VISIBLE
+            result.success(null)
           } else {
+            hasEffect = false
+            effectView.setImageDrawable(null)
             effectView.visibility = View.GONE
+            result.error("INVALID_IMAGE", "Unable to decode effect image.", null)
           }
-          result.success(null)
         } catch (e: Exception) {
           result.error("EFFECT_BYTES_FAILED", e.message, null)
         }
       }
 
       "clearEffect" -> {
+        hasEffect = false
         effectView.setImageDrawable(null)
-        effectView.visibility = View.GONE
+        hideTrackedEffect()
         result.success(null)
       }
 
@@ -404,12 +526,22 @@ private class ArTryOnPlatformView(
       return
     }
 
+    if (disposed) {
+      result.error("DISPOSED", "Camera view was disposed.", null)
+      return
+    }
+    stopPreview()
+    val token = generation
     val future = ProcessCameraProvider.getInstance(context)
     future.addListener({
       try {
+        if (disposed || token != generation) {
+          result.error("CAMERA_CANCELLED", "Camera start was cancelled.", null)
+          return@addListener
+        }
         cameraProvider = future.get()
 
-        val preview = Preview.Builder().build().also {
+        val useCase = Preview.Builder().build().also {
           it.setSurfaceProvider(previewView.surfaceProvider)
         }
 
@@ -417,8 +549,20 @@ private class ArTryOnPlatformView(
           .requireLensFacing(CameraSelector.LENS_FACING_FRONT)
           .build()
 
-        cameraProvider?.unbindAll()
-        cameraProvider?.bindToLifecycle(lifecycleOwner, selector, preview)
+        preview = useCase
+        if (trackFace) {
+          val viewport = previewView.viewPort ?: throw IllegalStateException("Camera preview is not laid out yet; retry start().")
+          val imageAnalysis = ImageAnalysis.Builder()
+            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+            .build()
+          analysis = imageAnalysis
+          imageAnalysis.setAnalyzer(mainExecutor) { frame -> analyzeFace(frame, token) }
+          val group = UseCaseGroup.Builder().setViewPort(viewport)
+            .addUseCase(useCase).addUseCase(imageAnalysis).build()
+          cameraProvider?.bindToLifecycle(lifecycleOwner, selector, group)
+        } else {
+          cameraProvider?.bindToLifecycle(lifecycleOwner, selector, useCase)
+        }
 
         result.success(null)
       } catch (e: Exception) {
