@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 export 'ar_glb_placement.dart';
+export 'ar_face_placement.dart';
 
 /// Front-camera preview with a transparent PNG overlay.
 ///
