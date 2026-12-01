@@ -1,3 +1,9 @@
+
+## 0.0.9
+
+- Face AR Added.
+
+
 ## 0.0.8
 
 - Add experimental native Android 3D Face AR using ARCore Augmented Faces, a dedicated front-camera Activity, face center and region poses, configurable GLB transforms and optional face mesh depth occlusion.

@@ -97,7 +97,7 @@ To use the new features in this README before publication, add the Git dependenc
 dependencies:
   flutter:
     sdk: flutter
-  ar_tryon_view: 0.0.8
+  ar_tryon_view: 0.0.9
     
 ```
 
@@ -105,7 +105,7 @@ dependencies:
 flutter pub get
 ```
 
-Once version 0.0.8 is published, the equivalent dependency constraint will be `ar_tryon_view: ^0.0.8`.
+Once version 0.0.8 is published, the equivalent dependency constraint will be `ar_tryon_view: ^0.0.9`.
 
 ### Requirements
 
