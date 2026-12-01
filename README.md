@@ -1,6 +1,6 @@
 # AR Try-On View
 
-**Flutter augmented reality (AR), Android & Web 3D Face AR, virtual eyewear try-on & remote GLB product placement**
+**Flutter augmented reality (AR), Android & Web 3D Face, Hand, Wrist & Foot AR, virtual try-on and remote GLB placement**
 
 [![pub.dev](https://img.shields.io/pub/v/ar_tryon_view?label=pub.dev&logo=dart&color=0175C2)](https://pub.dev/packages/ar_tryon_view)
 [![Pub points](https://img.shields.io/pub/points/ar_tryon_view)](https://pub.dev/packages/ar_tryon_view/score)
@@ -13,7 +13,7 @@
 ![iOS](https://img.shields.io/badge/iOS-AVFoundation-555555?logo=apple)
 ![Web](https://img.shields.io/badge/Web-MediaPipe%20%7C%20Three.js%20%7C%20WebXR-0175C2)
 
-Bring interactive product previews into your Flutter application. **ar_tryon_view** is an open-source Flutter plugin for native camera overlays, experimental real-time 2D glasses try-on and 3D Face AR on Android and Web, and placing GLB 3D models on real-world surfaces using Google ARCore or compatible WebXR devices. Load a local GLB file or a direct HTTPS model URL.
+Bring interactive product previews into your Flutter application. **ar_tryon_view** is an open-source Flutter plugin for native camera overlays, experimental real-time 2D glasses try-on and 3D Face AR on Android and Web, and placing GLB 3D models on real-world surfaces using Google ARCore or compatible WebXR devices. Load a local GLB file or a direct HTTPS model URL. Experimental MediaPipe hand and pose tracking extends try-on to watches, rings, bracelets, shoes and rigid body accessories.
 
 Designed for developers building e-commerce, eyewear shopping, furniture visualization, product catalogs, virtual fitting experiences and augmented reality prototypes.
 
@@ -45,6 +45,7 @@ Designed for developers building e-commerce, eyewear shopping, furniture visuali
 - [Dynamic image overlays](#dynamic-image-overlays)
 - [Native 3D Face AR](#native-3d-face-ar)
 - [3D GLB product placement](#3d-glb-product-placement)
+- [Hand, Wrist, Foot & Body AR](#hand-wrist-foot--body-ar)
 - [Remote GLB model loading](#remote-glb-model-loading)
 - [Flutter Web support](#flutter-web-support)
 - [API reference](#api-reference)
@@ -74,6 +75,9 @@ Designed for developers building e-commerce, eyewear shopping, furniture visuali
 | Optional face mesh depth occlusion | 🧪 | — | — |
 | Local GLB document picker | ✅ | — | 🧪 |
 | Remote HTTPS GLB loading | 🧪 | — | 🧪 |
+| Hand/wrist/finger GLB try-on | 🧪 (WebView) | — | 🧪 |
+| Foot/ankle GLB try-on | 🧪 (WebView) | — | 🧪 |
+| Rigid ear/neck/torso/hip accessories | 🧪 (WebView) | — | 🧪 |
 | WebXR surface placement | — | — | 🧪 (device-dependent) |
 | ARCore horizontal plane placement | ✅ | — | — |
 | Instant Placement fallback | ✅ | — | — |
@@ -515,6 +519,76 @@ The renderer supports embedded base-color textures, baseColorFactor, multiple ma
 
 ARCore uses the rear camera and needs exclusive access. The existing CameraX preview may need to be restarted after returning from native placement. `open()` launches the native screen; its Future does not signal that the user has closed that screen.
 
+## Hand, Wrist, Foot & Body AR
+
+The experimental unified `ArVirtualTryOn` API attaches rigid GLB accessories to tracked anatomical targets. Android uses a dedicated secure WebView with the shared MediaPipe and Three.js engine; Web uses the bundled browser engine. Existing native ARCore Face AR and Floor AR remain independent.
+
+### Virtual watch and ring try-on
+
+```dart
+await ArVirtualTryOn.openUrl(
+  url: 'https://your-cdn.example/watch.glb',
+  target: ArTarget.leftWrist,
+  modelSizeM: 0.055,
+);
+```
+
+```dart
+await ArVirtualTryOn.pickAndOpen(
+  target: ArTarget.rightRingFinger,
+  modelSizeM: 0.022,
+);
+```
+
+### Virtual shoe try-on
+
+```dart
+await ArVirtualTryOn.openUrl(
+  url: 'https://your-cdn.example/shoe.glb',
+  target: ArTarget.leftFoot,
+  modelSizeM: 0.26,
+  camera: ArTryOnCamera.rear,
+);
+```
+
+Use `rightFoot` for the other foot or `bothFeet` to track both independently. Both-feet mode repeats the same mesh, not a separate left/right shoe pair. It does not mirror an asymmetric shoe. Pose Landmarker needs enough of the person visible, so an isolated close-up of feet may not work. The displayed size is a visual approximation, not shoe-size measurement.
+
+### Supported targets
+
+| Targets | Tracker / rendering |
+|---|---|
+| face, nose | Existing Face AR |
+| leftHand, rightHand, leftWrist, rightWrist | MediaPipe Hand Landmarker |
+| leftRingFinger, rightRingFinger, leftIndexFinger, rightIndexFinger | MediaPipe Hand Landmarker |
+| leftFoot, rightFoot, bothFeet, leftAnkle, rightAnkle | MediaPipe Pose Landmarker |
+| leftEar, rightEar, neck, upperBody, lowerBody | Approximate rigid accessory placement using Pose Landmarker |
+| floor | Existing Floor AR |
+| wall | Reserved; not implemented |
+
+The selected anatomical side is obtained from the landmark model; verify left/right alignment on real devices. Lost or low-confidence landmarks hide the model. Position, orientation and scale are smoothed between frames. Hand and pose inference use separately loaded MediaPipe task models.
+
+### Calibration and camera selection
+
+```dart
+await ArVirtualTryOn.pickAndOpen(
+  target: ArTarget.leftWrist,
+  modelSizeM: 0.055,
+  offsetX: 0,
+  offsetY: -0.01,
+  offsetZ: 0.015,
+  rotationX: 0,
+  rotationY: 0,
+  rotationZ: 90,
+  camera: ArTryOnCamera.rear,
+);
+```
+
+Offsets are in approximate local meters; rotations are degrees. Hand assets should use +Y along the fingers; foot assets should use +Z toward the toes and +Y toward the ankle. Geometry is centered and normalized by the longest dimension. Tune per asset. Body targets use the rear camera by default, and front camera is selectable. Face and floor delegate to their existing camera modes. Floor placement uses its existing scale-only configuration.
+
+The example app has a body target selector, camera selector, local GLB button and HTTPS model URL button. Tap Start camera after the model loads. The new modes need internet access for pinned MediaPipe/Three.js resources and a modern Android System WebView or browser with camera/WebGL/WASM support.
+
+**Limitations:** Experimental rigid overlays only. No dedicated foot detector, calibrated sizing, full-body clothing deformation, body-part segmentation/occlusion, live fitting sliders or separate left/right shoe asset pairing. iOS is not supported for these modes. Test camera permissions, actual handedness, pose accuracy, alignment and frame rate before production use.
+
 ## Remote GLB model loading
 
 Android and Web use the same public APIs. The URL must point directly to a standalone GLB 2.0 file.
@@ -601,6 +675,17 @@ The existing Android camera and ARCore paths are retained. iOS still provides on
 | `setEffectBytes(Uint8List bytes)` | Apply encoded PNG/JPG bytes. |
 | `clearEffect()` | Remove the image overlay. |
 | `dispose()` | Explicitly release resources; controller is no longer reusable. |
+
+### ArVirtualTryOn
+
+| API | Purpose |
+|---|---|
+| `isSupported` / `supportsTarget(target)` | Platform and implemented target checks, not hardware guarantees. |
+| `defaultSize(target)` | Suggested longest model dimension in meters. |
+| `open(modelUri: ..., target: ...)` | Open a model URI with the selected tracker. |
+| `pickAndOpen(target: ...)` | Pick a local GLB and launch target tracking. |
+| `openUrl(url: ..., target: ...)` | Open a direct HTTPS GLB. |
+| `ArTryOnCamera` | Rear/front camera selection for body targets. |
 
 ### ArFacePlacement
 
@@ -761,7 +846,8 @@ The following are planned directions, not released features or guaranteed delive
 | Medium | Image capture and improved rendering. |
 | High | Validate experimental Web camera, Face AR and WebXR on physical devices. |
 | Medium | Persistent remote model cache, offline Web assets and WebAssembly-compatible interop. |
-| Later | Hand/finger tracking for rings and watches, face mesh effects and occlusion. |
+| High | Validate experimental hand/wrist/finger and foot tracking; improve calibration and handedness. |
+| Later | Dedicated close-up foot landmarks, separate shoe pair assets, body occlusion and cloth deformation. |
 
 Follow progress or suggest a feature through [GitHub Issues](https://github.com/NafimAhmed/ar-tryon-view/issues).
 
