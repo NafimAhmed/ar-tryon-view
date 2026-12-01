@@ -70,7 +70,6 @@ class _DemoScreenState extends State<DemoScreen> {
 
   Future<void> _placeGlb() async {
     try {
-      await _controller?.stop();
       final file = await ArGlbPlacement.pickGlb();
       if (file == null) return;
 
