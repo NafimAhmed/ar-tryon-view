@@ -1,5 +1,5 @@
 name: ar_tryon_view
-description: Flutter AR virtual try-on plugin with native camera overlays, experimental 3D face tracking, and ARCore GLB product placement.
+description: Flutter AR try-on for face, hands, wrists, fingers and feet, with Android and Web GLB placement and remote model loading.
 version: 0.0.9
 homepage: https://github.com/NafimAhmed/ar-tryon-view
 repository: https://github.com/NafimAhmed/ar-tryon-view
@@ -18,6 +18,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
 
 dev_dependencies:
   flutter_test:
@@ -25,6 +27,8 @@ dev_dependencies:
   flutter_lints: ^5.0.0
 
 flutter:
+  assets:
+    - web/ar.html
   plugin:
     platforms:
       android:
@@ -32,3 +36,6 @@ flutter:
         pluginClass: ArTryonViewPlugin
       ios:
         pluginClass: ArTryonViewPlugin
+      web:
+        pluginClass: ArTryOnViewWeb
+        fileName: ar_tryon_view_web.dart

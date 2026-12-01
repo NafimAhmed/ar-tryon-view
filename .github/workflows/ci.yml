@@ -1,7 +1,7 @@
 name: Flutter CI
 on:
   push:
-    branches: [master, 'improve/**']
+    branches: [master, 'improve/**', 'feature/**']
   pull_request:
     branches: [master]
 permissions:
@@ -32,4 +32,15 @@ jobs:
       - run: flutter pub get
         working-directory: example
       - run: flutter build apk --debug
+        working-directory: example
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+        working-directory: example
+      - run: flutter build web
         working-directory: example

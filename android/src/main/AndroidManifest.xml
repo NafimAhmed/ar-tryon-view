@@ -2,6 +2,7 @@
   package="com.nafim.ar_tryon_view">
 
   <uses-permission android:name="android.permission.CAMERA" />
+  <uses-permission android:name="android.permission.INTERNET" />
 
   <!-- Keep AR optional so existing front-camera try-on can still run on non-ARCore devices. -->
   <uses-feature
@@ -24,6 +25,12 @@
     <activity
       android:name=".ar.ArFaceActivity"
       android:screenOrientation="portrait"
+      android:exported="false"
+      android:theme="@android:style/Theme.Material.Light.NoActionBar.Fullscreen" />
+    <activity
+      android:name=".ar.ArBodyActivity"
+      android:screenOrientation="portrait"
+      android:hardwareAccelerated="true"
       android:exported="false"
       android:theme="@android:style/Theme.Material.Light.NoActionBar.Fullscreen" />
   </application>

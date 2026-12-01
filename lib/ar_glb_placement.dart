@@ -1,6 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'src/remote_model_stub.dart'
+    if (dart.library.io) 'src/remote_model_io.dart' as remote;
+import 'src/web_backend_stub.dart'
+    if (dart.library.html) 'src/web_backend.dart' as browser;
+
 /// Metadata for a user-selected GLB file.
 class ArGlbFile {
   const ArGlbFile({
@@ -25,7 +30,7 @@ class ArGlbFile {
   }
 }
 
-/// Native Android ARCore GLB placement API.
+/// Android ARCore and experimental WebXR GLB placement API.
 ///
 /// This is intentionally separate from the existing CameraX/front-camera
 /// try-on pipeline so current try-on behavior remains unchanged.
@@ -37,21 +42,23 @@ class ArGlbPlacement {
   /// Whether the native placement API is available on this platform.
   /// This does not guarantee device-level ARCore compatibility.
   static bool get isSupported =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+      kIsWeb || defaultTargetPlatform == TargetPlatform.android;
 
-  static void _ensureAndroid() {
+  static void _ensureSupported() {
     if (!isSupported) {
       throw UnsupportedError(
-        'ArGlbPlacement currently supports Android only.',
+        'ArGlbPlacement currently supports Android and Web.',
       );
     }
   }
 
-  /// Opens the Android document picker and accepts only a .glb file.
+  /// Opens the platform document picker and accepts only a .glb file.
   static Future<ArGlbFile?> pickGlb() async {
-    _ensureAndroid();
+    _ensureSupported();
 
-    final result = await _channel.invokeMapMethod<String, dynamic>('pickGlb');
+    final result = kIsWeb
+        ? await browser.pickWebModel()
+        : await _channel.invokeMapMethod<String, dynamic>('pickGlb');
     if (result == null) return null;
     return ArGlbFile(
       uri: result['uri'] as String,
@@ -60,12 +67,12 @@ class ArGlbPlacement {
     );
   }
 
-  /// Opens the native ARCore placement screen for a selected GLB.
+  /// Opens the ARCore or WebXR placement screen for a selected GLB.
   static Future<void> open({
     required String modelUri,
     double modelSizeM = 0.55,
   }) async {
-    _ensureAndroid();
+    _ensureSupported();
     if (modelUri.trim().isEmpty) {
       throw ArgumentError.value(modelUri, 'modelUri', 'Must not be empty');
     }
@@ -75,10 +82,30 @@ class ArGlbPlacement {
       );
     }
 
-    await _channel.invokeMethod<void>('openAr', <String, dynamic>{
+    final options = <String, dynamic>{
       'modelUri': modelUri,
       'modelSizeM': modelSizeM,
-    });
+    };
+    if (kIsWeb) {
+      await browser.openWebModel(options, face: false);
+    } else {
+      await _channel.invokeMethod<void>('openAr', options);
+    }
+  }
+
+  /// Downloads and validates an HTTPS GLB before launching Android AR.
+  /// On Web, the browser loads it in the WebXR screen (CORS required).
+  static Future<void> openUrl({
+    required String url,
+    double modelSizeM = 0.55,
+  }) async {
+    _ensureSupported();
+    validateModelUrl(url);
+    if (!modelSizeM.isFinite || modelSizeM <= 0) {
+      throw ArgumentError.value(modelSizeM, 'modelSizeM');
+    }
+    final modelUri = kIsWeb ? url : await remote.downloadModel(url);
+    await open(modelUri: modelUri, modelSizeM: modelSizeM);
   }
 
   /// Picks a GLB and immediately opens it in AR.
@@ -95,5 +122,13 @@ class ArGlbPlacement {
       modelSizeM: modelSizeM,
     );
     return file;
+  }
+}
+
+/// Validates the URL before any platform-specific network request.
+void validateModelUrl(String url) {
+  final uri = Uri.tryParse(url);
+  if (uri == null || uri.scheme != 'https' || uri.host.isEmpty || uri.userInfo.isNotEmpty) {
+    throw ArgumentError('Use an HTTPS GLB URL without embedded credentials.');
   }
 }
