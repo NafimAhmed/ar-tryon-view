@@ -57,6 +57,8 @@ Designed for developers building e-commerce, eyewear shopping, furniture visuali
 - [Roadmap](#roadmap)
 - [Development and contributing](#development-and-contributing)
 - [License](#license)
+- [Author and contact](#author-and-contact)
+- [Known limitations](#known-limitations)
 
 ## Features and platform support
 
@@ -886,3 +888,18 @@ Copyright 2026 Nafim Ahmed. See LICENSE and NOTICE for details.
 If this plugin helps you build an augmented reality application, consider [starring the GitHub repository](https://github.com/NafimAhmed/ar-tryon-view) or [liking the package on pub.dev](https://pub.dev/packages/ar_tryon_view). Contributions and real-device feedback help improve the project.
 
 [Back to top](#ar-try-on-view)
+
+## Author and contact
+
+**Nafim Ahmed** — Creator and Maintainer
+
+- Email: [recentnafimahmed@gmail.com](mailto:recentnafimahmed@gmail.com)
+- GitHub: [@NafimAhmed](https://github.com/NafimAhmed)
+
+## Known limitations
+
+- Hand, wrist, finger, foot and body AR are experimental. Android uses a shared MediaPipe/Three.js WebView engine; native Face and Floor AR still use ARCore.
+- Shoe tracking uses pose landmarks, not a dedicated foot detector. Both-feet mode repeats one GLB rather than separate left/right shoe models.
+- Body occlusion, cloth deformation and calibrated physical sizing are not supported.
+- Web requires HTTPS or localhost, camera permission, network access to runtime assets, and CORS-enabled remote models. Floor AR requires a compatible WebXR device; Web face occlusion is unavailable.
+- iOS currently supports static camera overlays only. New AR modes still require build, browser and real-device validation.
