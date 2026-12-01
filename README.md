@@ -1,62 +1,52 @@
 # AR Try-On View
 
-A Flutter plugin with exactly two user-facing features:
+[![pub package](https://img.shields.io/pub/v/ar_tryon_view.svg)](https://pub.dev/packages/ar_tryon_view)
+[![pub points](https://img.shields.io/pub/points/ar_tryon_view)](https://pub.dev/packages/ar_tryon_view/score)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![CI](https://github.com/NafimAhmed/ar-tryon-view/actions/workflows/ci.yml/badge.svg)](https://github.com/NafimAhmed/ar-tryon-view/actions/workflows/ci.yml)
 
-1. **PNG face/camera overlay** using the native front camera.
-2. **Native Android ARCore GLB placement** for placing a user-selected `.glb` model on a floor/surface.
+Flutter augmented reality plugin for native camera overlays, experimental Android eyewear virtual try-on, and Android ARCore 3D GLB product placement. Build camera previews and product visualization flows for e-commerce apps.
 
-The old ModelViewer-based 3D mask overlay has been removed.
-
-## Platform support
+## Features and platform support
 
 | Feature | Android | iOS |
-| --- | --- | --- |
-| PNG camera overlay | ✅ | ✅ |
-| Native GLB AR placement | ✅ | ❌ |
+|---|---|---|
+| Static PNG/JPG camera overlay | Yes | Yes |
+| Experimental 2D eyewear tracking | Yes (Google Play services) | No |
+| Native GLB placement on a surface | Yes (ARCore-compatible device) | No |
+
+Face tracking uses ML Kit eye landmarks for 2D position, scale and in-plane rotation. It is experimental, not a 3D face mesh, and does not measure physical fit. Web and desktop camera rendering are not implemented.
 
 ## Installation
 
-```yaml
-dependencies:
-  ar_tryon_view: ^0.0.7
-```
-
-For testing the development branch directly:
+The following examples target the upcoming 0.0.8 release. Until it is published, test the development branch:
 
 ```yaml
 dependencies:
   ar_tryon_view:
     git:
       url: https://github.com/NafimAhmed/ar-tryon-view.git
-      ref: native-ar-glb-placement
+      ref: improve/package-quality-and-ar-api
 ```
 
-Android apps should use at least:
+After publication, use `flutter pub add ar_tryon_view` instead.
 
-```kotlin
-android {
-    defaultConfig {
-        minSdk = 24
-    }
-}
-```
-
-Add camera permission to the host Android app:
+Requirements: Flutter 3.32+ / Dart 3.8.1+, Android minSdk 24, iOS 12+ for the static preview. Android host apps must declare and request camera permission at runtime:
 
 ```xml
 <uses-permission android:name="android.permission.CAMERA" />
 ```
 
-For iOS, add:
+On iOS, add to Info.plist:
 
 ```xml
 <key>NSCameraUsageDescription</key>
-<string>This app needs camera access for the try-on preview.</string>
+<string>Camera access is needed for the try-on preview.</string>
 ```
 
-## 1. PNG face/camera overlay
+## Quick start: 2D eyewear
 
-Add a transparent PNG asset:
+Declare a tightly cropped transparent glasses PNG in your app:
 
 ```yaml
 flutter:
@@ -64,98 +54,75 @@ flutter:
     - assets/glasses_01.png
 ```
 
-Then use:
+After granting camera permission, render the widget inside a bounded layout:
 
 ```dart
 import 'package:ar_tryon_view/ar_tryon_view.dart';
 
-ArTryOnController? controller;
-
 ArTryOnView(
-  onCreated: (c) async {
-    controller = c;
-    await controller!.start();
-    await controller!.setEffectAsset('assets/glasses_01.png');
+  trackFace: ArTryOnView.supportsFaceTracking,
+  onCreated: (controller) async {
+    try {
+      await controller.start();
+      await controller.setEffectAsset('assets/glasses_01.png');
+    } catch (error) {
+      // Show an actionable message in your app.
+    }
   },
-);
+)
 ```
 
-Available PNG overlay controls:
+Set `trackFace: false` (the default) to use the original static overlay. Enable tracking only when creating a new Android platform view. Tracking selects the largest detected face, smooths landmark motion and hides the effect when both eyes cannot be located. The Google Play services model may need a first-use download; tracking is not guaranteed on devices without Google Play services.
+
+## 3D product placement
 
 ```dart
-await controller?.setEffectAsset('assets/glasses_01.png');
-await controller?.setEffectBytes(bytes);
-await controller?.clearEffect();
-await controller?.start();
-await controller?.stop();
-```
-
-This feature is a native front-camera preview with a transparent image overlay. It does not add a second 3D mask system.
-
-## 2. Native GLB AR placement
-
-Android only.
-
-Pick a `.glb` file and open the native ARCore placement screen:
-
-```dart
-final file = await ArGlbPlacement.pickGlb();
-
-if (file != null) {
-  await ArGlbPlacement.open(
-    modelUri: file.uri,
-    modelSizeM: 0.55,
-  );
+if (ArGlbPlacement.isSupported) {
+  await ArGlbPlacement.pickAndOpen(modelSizeM: 0.55);
 }
 ```
 
-Or:
+The platform flag does not guarantee ARCore device support. Install/update Google Play Services for AR if required. The native screen supports horizontal planes, instant placement fallback and repositioning. GLB embedded base-color textures and multiple mesh primitives/materials are supported; advanced PBR materials are not fully reproduced.
 
-```dart
-await ArGlbPlacement.pickAndOpen(
-  modelSizeM: 0.55,
-);
-```
+## API
 
-The AR placement flow:
+| API | Purpose |
+|---|---|
+| ArTryOnView.isSupported | Android/iOS camera platform check |
+| ArTryOnView.supportsFaceTracking | Experimental Android tracking platform check |
+| ArTryOnView.unsupportedBuilder | Custom unsupported-platform widget |
+| ArTryOnController.start / stop | Start or stop preview |
+| ArTryOnController.setEffectAsset / setEffectBytes | Set overlay |
+| ArTryOnController.clearEffect | Clear overlay |
+| ArTryOnController.dispose | Release native resources |
+| ArGlbPlacement.isSupported | Android placement platform check |
+| ArGlbPlacement.pickGlb / open / pickAndOpen | Select and place GLB |
 
-```text
-Choose .glb
-   ↓
-Native ARCore camera
-   ↓
-Real horizontal plane preferred
-   ↓
-Instant Placement fallback
-   ↓
-+ turns GREEN
-   ↓
-Tap once
-   ↓
-ARCore anchor + GLB model
-```
+Call start again if the camera preview needs to resume after returning from native AR placement. Handle PlatformException codes in your app and do not assume every Android device supports ARCore.
 
-Current GLB renderer support includes:
+## Troubleshooting
 
-- `.glb` only
-- embedded base-color textures
-- per-material `baseColorFactor`
-- multiple materials
-- multiple mesh primitives
-- `EXT_texture_webp` base-color sources
-- unsigned byte/short indices
-- 32-bit indices on supported devices
-- ARCore horizontal-plane detection
-- Instant Placement fallback
-- repositioning after placement
+- Black camera: grant runtime permission and ensure the view is laid out before starting.
+- No tracked overlay: use a tightly cropped transparent PNG, make both eyes visible, and allow the Play services model to download.
+- GLB will not load: select a supported .glb file with embedded textures and a positive finite model size.
+- Unsupported device: use the capability getters and provide a fallback UI.
 
-Advanced PBR effects such as full sheen, specular, clearcoat, transmission, and normal-map lighting are not fully reproduced by the current lightweight renderer.
+## Privacy
 
-## Example
+Camera frames used for face landmark inference are processed by the device's ML Kit pipeline. This plugin does not implement camera-frame uploads, biometric identity recognition or face storage. Google Play services may download the model and has its own data practices. Host apps must disclose camera usage and any additional data handling.
 
-The bundled example intentionally demonstrates only these two features:
+## Development
 
-- **Show/Clear PNG**
-- **Choose .glb and place in AR**
+Run `flutter pub get`, `flutter analyze`, and `flutter test` from the repository root. See [example](example/) for the sample app. Test real devices before shipping tracking or AR placement in production.
 
-Repository: https://github.com/NafimAhmed/ar-tryon-view
+## Roadmap
+
+- Validate eyewear tracking on real Android devices and improve calibration.
+- iOS Vision/ARKit tracking and world placement.
+- 3D face-anchored rendering, photo capture and remote model loading.
+- Web camera and tracking implementation.
+- Swift Package Manager migration.
+
+Issues and contributions: [GitHub Issues](https://github.com/NafimAhmed/ar-tryon-view/issues).
+
+Licensed under [Apache 2.0](LICENSE).
