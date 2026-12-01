@@ -32,10 +32,14 @@ void main() {
 
   testWidgets('renders caller fallback on an unsupported platform', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
-    await tester.pumpWidget(ArTryOnView(
-      unsupportedBuilder: (_) => const Text('Not supported', textDirection: TextDirection.ltr),
-    ));
-    expect(find.text('Not supported'), findsOneWidget);
+    try {
+      await tester.pumpWidget(ArTryOnView(
+        unsupportedBuilder: (_) => const Text('Not supported', textDirection: TextDirection.ltr),
+      ));
+      expect(find.text('Not supported'), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 
   test('ArGlbFile formats megabyte sizes', () {
