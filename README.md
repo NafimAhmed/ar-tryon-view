@@ -23,10 +23,7 @@ The following examples target the upcoming 0.0.8 release. Until it is published,
 
 ```yaml
 dependencies:
-  ar_tryon_view:
-    git:
-      url: https://github.com/NafimAhmed/ar-tryon-view.git
-      ref: improve/package-quality-and-ar-api
+  ar_tryon_view: 0.0.8
 ```
 
 After publication, use `flutter pub add ar_tryon_view` instead.
