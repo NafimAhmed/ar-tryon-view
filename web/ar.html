@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AR Try-On View</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111;color:#fff;font:14px system-ui}
+#stage{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:100%;height:100%;overflow:hidden}
+#visual{position:absolute;inset:0;transform:scaleX(-1)}
+video,canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
+#status{position:absolute;top:12px;left:12px;right:12px;padding:10px;border-radius:8px;background:#000a;pointer-events:none;white-space:pre-wrap}
+#controls{position:absolute;bottom:12px;left:12px;right:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+button{border:0;border-radius:8px;background:#1976d2;color:white;padding:12px;font:inherit;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}button[hidden]{display:none}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="stage"><div id="visual"><video autoplay playsinline muted></video><canvas id="overlay"></canvas></div></div>
+<div id="status">Initializing AR preview…</div>
+<div id="controls"><button id="start">Start camera</button><button id="xr" hidden disabled>Enter Floor AR</button><button id="close" hidden>Close</button></div>
+<script type="module">
+const params=new URLSearchParams(location.search), mode=params.get('mode')||'preview';
+const tracked=params.get('track')==='true'||mode==='face';
+const stage=document.querySelector('#stage'), visual=document.querySelector('#visual'), video=document.querySelector('video'), canvas=document.querySelector('#overlay'), ctx=canvas.getContext('2d'), status=document.querySelector('#status'), startBtn=document.querySelector('#start'), xrBtn=document.querySelector('#xr'), closeBtn=document.querySelector('#close');
+let stream, detector, detectorPromise, image, frameId=0, generation=0, running=false, disposed=false, lastTime=-1, lastResult, startPromise, options, renderer, scene, camera, modelRoot, modelPivot, THREE, GLTFLoader, xrSession, hitSource, reticle, placed=false, modelAbort;
+let messageChain=Promise.resolve();
+function tell(type,extra={}) { parent.postMessage(JSON.stringify({arTryOn:true,type,...extra}),location.origin); }
+function show(text) {status.textContent=text;status.hidden=!text;}
+function fail(error){show(error?.message||String(error));}
+function resize(){
+ const w=innerWidth,h=innerHeight;
+ const aspect=video.videoWidth&&video.videoHeight?video.videoWidth/video.videoHeight:w/Math.max(h,1);
+ const sw=mode==='floor'?w:Math.min(w,h*aspect),sh=mode==='floor'?h:sw/aspect;
+ stage.style.width=sw+'px';stage.style.height=sh+'px';
+ const cw=Math.max(1,Math.round(sw)),ch=Math.max(1,Math.round(sh));
+ if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}
+ if(renderer&&!renderer.xr.isPresenting){
+   renderer.setSize(cw,ch,false);
+   if(mode==='face'){camera.left=-cw/2;camera.right=cw/2;camera.top=ch/2;camera.bottom=-ch/2;}
+   else camera.aspect=cw/ch;
+   camera.updateProjectionMatrix();
+ }
+}
+addEventListener('resize',resize);video.addEventListener('loadedmetadata',resize);
+async function initDetector(){
+ if(!detectorPromise) detectorPromise=(async()=>{
+   const {FaceLandmarker,FilesetResolver}=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/+esm');
+   const vision=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm');
+   const result=await FaceLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'},runningMode:'VIDEO',numFaces:1,outputFacialTransformationMatrixes:true});
+   if(disposed){result.close();throw new Error('AR view closed.');}
+   detector=result;
+   return result;
+ })().catch(e=>{detectorPromise=null;throw e;});
+ return detectorPromise;
+}
+async function start(){
+ if(disposed)throw new Error('AR view disposed.');
+ if(running)return;
+ if(startPromise)return startPromise;
+ const token=++generation;
+ startPromise=(async()=>{
+   if(!navigator.mediaDevices?.getUserMedia)throw new Error('Camera requires HTTPS or localhost and a supported browser.');
+   const next=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}}});
+   if(disposed||token!==generation){next.getTracks().forEach(t=>t.stop());return;}
+   stream=next;video.srcObject=stream;
+   await video.play();
+   if(tracked){show('Loading face tracking model…');await initDetector();}
+   if(disposed||token!==generation)return;
+   running=true;lastTime=-1;lastResult=null;startBtn.hidden=true;resize();show(tracked?'Look into the camera':'');
+   frameId=requestAnimationFrame(loop);
+ })().catch(e=>{stop();throw e;}).finally(()=>{startPromise=null;});
+ return startPromise;
+}
+function stop(){
+ generation++;running=false;cancelAnimationFrame(frameId);
+ stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;
+ lastResult=null;ctx.clearRect(0,0,canvas.width,canvas.height);
+ if(modelPivot)modelPivot.visible=false;
+ if(mode==='face'&&renderer)renderer.render(scene,camera);
+ if(!disposed&&mode!=='floor')startBtn.hidden=false;
+}
+function landmarkPoint(lm,i){return {x:lm[i].x*canvas.width,y:lm[i].y*canvas.height};}
+function drawImage(lm){
+ const w=canvas.width,h=canvas.height;
+ ctx.clearRect(0,0,w,h);if(!image)return;
+ if(!tracked){const s=Math.min(w/image.width,h/image.height);ctx.drawImage(image,(w-image.width*s)/2,(h-image.height*s)/2,image.width*s,image.height*s);return;}
+ if(!lm)return;
+ const a=landmarkPoint(lm,33),b=landmarkPoint(lm,263),width=Math.hypot(b.x-a.x,b.y-a.y)*1.25;
+ const left=a.x<b.x?a:b,right=a.x<b.x?b:a;
+ ctx.save();ctx.translate((a.x+b.x)/2,(a.y+b.y)/2);ctx.rotate(Math.atan2(right.y-left.y,right.x-left.x));ctx.scale(-1,1);
+ const height=width*image.height/image.width;ctx.drawImage(image,-width/2,-height/2,width,height);ctx.restore();
+}
+function faceModel(lm,result){
+ if(!modelPivot||!renderer)return;
+ modelPivot.visible=!!lm;
+ if(lm){
+   const a=landmarkPoint(lm,33),b=landmarkPoint(lm,263),p=landmarkPoint(lm,168);
+   const region=options.region;
+   const center=region==='noseTip'?landmarkPoint(lm,1):region==='foreheadLeft'?landmarkPoint(lm,105):region==='foreheadRight'?landmarkPoint(lm,334):p;
+   const eyeDistance=Math.max(1,Math.hypot(a.x-b.x,a.y-b.y));
+   const units=eyeDistance/0.09;
+   const q=new THREE.Quaternion();
+   const data=result.facialTransformationMatrixes?.[0]?.data;
+   if(data?.length===16){
+     // MediaPipe's packed pose is column-major; use rotation, not metric translation.
+     const matrix=new THREE.Matrix4().fromArray(data);
+     q.setFromRotationMatrix(new THREE.Matrix4().extractRotation(matrix));
+   }else{
+     const left=a.x<b.x?a:b,right=a.x<b.x?b:a;
+     q.setFromAxisAngle(new THREE.Vector3(0,0,1),-Math.atan2(right.y-left.y,right.x-left.x));
+   }
+   const x=center.x-canvas.width/2,y=canvas.height/2-center.y;
+   modelPivot.position.set(x,y,0);
+   modelPivot.quaternion.copy(q);
+   modelPivot.scale.setScalar(units);
+   modelRoot.position.set(options.offsetX||0,(options.offsetY??0.025)-0.025,options.offsetZ??0.06);
+   modelRoot.rotation.set(...['rotationX','rotationY','rotationZ'].map(k=>(options[k]||0)*Math.PI/180));
+ }
+ renderer.render(scene,camera);
+}
+function loop(now){
+ if(!running||disposed)return;
+ try{
+   if(tracked&&detector&&video.readyState>=2&&video.currentTime!==lastTime){
+     lastTime=video.currentTime;lastResult=detector.detectForVideo(video,now);
+   }
+   const lm=lastResult?.faceLandmarks?.[0];
+   if(mode==='face'){faceModel(lm,lastResult);show(lm?'Face tracked':'Looking for a face…');}
+   else {drawImage(lm);if(tracked)show(lm?'':'Looking for a face…');}
+ }catch(e){stop();fail(e);return;}
+ frameId=requestAnimationFrame(loop);
+}
+async function setEffect(encoded){
+ const next=new Image();next.src='data:image/png;base64,'+encoded;
+ await next.decode();image=next;
+}
+async function loadBytes(url){
+ const target=new URL(url,location.href);
+ if(!['https:','blob:'].includes(target.protocol))throw new Error('Use an HTTPS GLB URL or a selected local GLB.');
+ modelAbort=new AbortController();const timer=setTimeout(()=>modelAbort.abort(),60000);
+ try{
+   const response=await fetch(target,{signal:modelAbort.signal,credentials:'omit',redirect:'error'});
+   if(!response.ok)throw new Error('GLB HTTP '+response.status);
+   const limit=50*1024*1024;
+   if(Number(response.headers.get('content-length'))>limit)throw new Error('GLB exceeds 50 MiB.');
+   const reader=response.body.getReader(),chunks=[];let length=0;
+   while(true){const {done,value}=await reader.read();if(done)break;length+=value.byteLength;
+     if(length>limit){await reader.cancel();throw new Error('GLB exceeds 50 MiB.');}chunks.push(value);}
+   const bytes=new Uint8Array(length);let at=0;for(const chunk of chunks){bytes.set(chunk,at);at+=chunk.length;}
+   if(length<20)throw new Error('Invalid GLB file.');
+   const header=new DataView(bytes.buffer);
+   if(header.getUint32(0,true)!==0x46546c67||header.getUint32(4,true)!==2||header.getUint32(8,true)!==length)throw new Error('Invalid GLB 2.0 file.');
+   return bytes.buffer;
+ }finally{clearTimeout(timer);modelAbort=null;}
+}
+async function setupModel(next){
+ options=next;show('Loading 3D GLB model…');
+ if(disposed)return;
+ THREE=await import('three');({GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js'));
+ const bytes=await loadBytes(options.modelUri);
+ if(disposed)return;
+ const manager=new THREE.LoadingManager();
+ manager.setURLModifier(url=>{if(/^(blob:|data:)/.test(url))return url;throw new Error('Use GLB with embedded resources.');});
+ const gltf=await new GLTFLoader(manager).parseAsync(bytes,'');
+ if(disposed)return;
+ renderer=new THREE.WebGLRenderer({alpha:true,antialias:true});
+ renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setClearColor(0,0);
+ visual.append(renderer.domElement);
+ scene=new THREE.Scene();scene.add(new THREE.HemisphereLight(0xffffff,0x888888,2.5));
+ const light=new THREE.DirectionalLight(0xffffff,2);light.position.set(1,2,3);scene.add(light);
+ const mesh=gltf.scene;const bounds=new THREE.Box3().setFromObject(mesh),center=bounds.getCenter(new THREE.Vector3()),size=bounds.getSize(new THREE.Vector3());
+ if(bounds.isEmpty()||!Number.isFinite(Math.max(size.x,size.y,size.z))||Math.max(size.x,size.y,size.z)<=0)throw new Error('Model contains no usable geometry.');
+ const scale=Number(options.modelSizeM)/Math.max(size.x,size.y,size.z);
+ const normalization=new THREE.Group();normalization.add(mesh);normalization.scale.setScalar(scale);
+ mesh.position.sub(new THREE.Vector3(center.x,mode==='floor'?bounds.min.y:center.y,center.z));
+ modelRoot=new THREE.Group();modelRoot.add(normalization);modelPivot=new THREE.Group();modelPivot.add(modelRoot);scene.add(modelPivot);modelPivot.visible=false;
+ if(mode==='face'){
+   camera=new THREE.OrthographicCamera(-1,1,1,-1,.01,10000);camera.position.z=1000;
+   resize();startBtn.hidden=false;show('Model ready. Start the front camera.');
+   try{await start();}catch(e){fail(e);}
+ }else{
+   visual.style.transform='none';video.hidden=true;startBtn.hidden=true;
+   camera=new THREE.PerspectiveCamera(65,1,.01,100);renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local');resize();
+   reticle=new THREE.Mesh(new THREE.RingGeometry(.07,.09,32).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x00ff88}));
+   reticle.matrixAutoUpdate=false;reticle.visible=false;scene.add(reticle);
+   if(!navigator.xr||!await navigator.xr.isSessionSupported('immersive-ar')){show('Floor AR is unavailable on this browser/device. Try an AR-capable Android Chrome device.');return;}
+   xrBtn.hidden=false;xrBtn.disabled=false;show('Model ready. Enter AR and scan the floor.');
+ }
+}
+async function enterXR(){
+ if(xrSession||!renderer)return;
+ xrBtn.disabled=true;
+ try{
+   const session=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['hit-test'],optionalFeatures:['dom-overlay'],domOverlay:{root:document.body}});
+   xrSession=session;
+   session.addEventListener('end',()=>{hitSource?.cancel();hitSource=null;xrSession=null;placed=false;modelPivot.visible=false;reticle.visible=false;renderer.setAnimationLoop(null);xrBtn.disabled=false;show('AR ended. Enter AR again or close.');});
+   await renderer.xr.setSession(session);
+   const viewer=await session.requestReferenceSpace('viewer');
+   hitSource=await session.requestHitTestSource({space:viewer});
+   session.addEventListener('select',()=>{if(reticle.visible){modelPivot.position.setFromMatrixPosition(reticle.matrix);modelPivot.quaternion.setFromRotationMatrix(reticle.matrix);modelPivot.visible=true;placed=true;}});
+   renderer.setAnimationLoop((_,frame)=>{
+     if(frame&&hitSource){
+       const hit=frame.getHitTestResults(hitSource)[0],pose=hit?.getPose(renderer.xr.getReferenceSpace());
+       reticle.visible=!!pose;if(pose)reticle.matrix.fromArray(pose.transform.matrix);
+       show(placed?'Tap a detected surface to reposition.':pose?'Tap to place the model.':'Scan a well-lit surface.');
+     }
+     renderer.render(scene,camera);
+   });
+ }catch(e){if(xrSession)try{await xrSession.end();}catch(_){}xrBtn.disabled=false;fail(e);}
+}
+async function dispose(){
+ if(disposed)return;disposed=true;stop();modelAbort?.abort();detector?.close();detector=null;
+ if(xrSession)try{await xrSession.end();}catch(_){}
+ if(renderer){renderer.setAnimationLoop(null);scene?.traverse(o=>{o.geometry?.dispose();const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms){if(!m)continue;for(const v of Object.values(m))if(v?.isTexture)v.dispose();m.dispose();}});renderer.dispose();renderer.forceContextLoss();}
+}
+startBtn.onclick=()=>start().catch(fail);xrBtn.onclick=()=>enterXR();closeBtn.hidden=mode==='preview';closeBtn.onclick=()=>{dispose().finally(()=>tell('close'));};
+if(mode==='floor'||mode==='face')startBtn.hidden=true;
+addEventListener('pagehide',()=>{dispose();});
+addEventListener('message',event=>{
+ if(event.source!==parent||event.origin!==location.origin)return;
+ let data;try{data=JSON.parse(event.data);}catch(_){return;}
+ if(data.arTryOn!==true)return;
+ if(data.type==='model'&&mode!=='preview'){setupModel(data).catch(fail);return;}
+ if(data.type!=='command')return;
+ if(data.method==='dispose'&&data.id==null){dispose();return;}
+ messageChain=messageChain.catch(()=>{}).then(async()=>{
+   try{
+     switch(data.method){
+       case 'start':await start();break;
+       case 'stop':stop();break;
+       case 'setEffectBytes':await setEffect(data.argument);break;
+       case 'clearEffect':image=null;ctx.clearRect(0,0,canvas.width,canvas.height);break;
+       case 'dispose':await dispose();break;
+       default:throw new Error('Unknown AR method.');
+     }
+     tell('result',{id:data.id});
+   }catch(e){fail(e);tell('result',{id:data.id,error:e.message||String(e)});}
+ });
+});
+resize();show(mode==='preview'?'Start camera':'Waiting for model…');tell('ready');
+</script>
+</body>
+</html>
