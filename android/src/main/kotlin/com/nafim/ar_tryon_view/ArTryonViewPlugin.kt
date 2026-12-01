@@ -254,7 +254,8 @@ class ArTryonViewPlugin :
         modelUri = modelUri,
         modelSizeM = modelSizeM,
         result = result,
-        faceArgs = faceArgs
+        faceArgs = faceArgs,
+        body = body
       )
     }
   }
@@ -283,7 +284,7 @@ class ArTryonViewPlugin :
             putExtra("camera", faceArgs["camera"] as? String ?: "rear")
           }
           putExtra("occlusion", faceArgs["occlusion"] as? Boolean ?: false)
-          val defaults = mapOf("offsetX" to 0f, "offsetY" to 0.025f, "offsetZ" to 0.06f,
+          val defaults = mapOf("offsetX" to 0f, "offsetY" to (if (body) 0f else 0.025f), "offsetZ" to (if (body) 0f else 0.06f),
             "rotationX" to 0f, "rotationY" to 0f, "rotationZ" to 0f)
           for ((key, defaultValue) in defaults) {
             putExtra(key, (faceArgs[key] as? Number)?.toFloat() ?: defaultValue)
