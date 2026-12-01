@@ -33,6 +33,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
 import com.nafim.ar_tryon_view.ar.ArPlacementActivity
 import com.nafim.ar_tryon_view.ar.ArFaceActivity
+import com.nafim.ar_tryon_view.ar.ArBodyActivity
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
@@ -106,6 +107,7 @@ class ArTryonViewPlugin :
       "pickGlb" -> pickGlb(result)
       "openAr" -> openAr(call, result)
       "openFaceAr" -> openAr(call, result, face = true)
+      "openBodyAr" -> openAr(call, result, body = true)
       else -> result.notImplemented()
     }
   }
@@ -190,7 +192,7 @@ class ArTryonViewPlugin :
     return true
   }
 
-  private fun openAr(call: MethodCall, result: MethodChannel.Result, face: Boolean = false) {
+  private fun openAr(call: MethodCall, result: MethodChannel.Result, face: Boolean = false, body: Boolean = false) {
     val currentActivity = activity
     if (currentActivity == null) {
       result.error("NO_ACTIVITY", "Android Activity is not available.", null)
@@ -211,7 +213,7 @@ class ArTryonViewPlugin :
       return
     }
 
-    val faceArgs = if (face) args ?: emptyMap<Any, Any>() else null
+    val faceArgs = if (face || body) args ?: emptyMap<Any, Any>() else null
     if (faceArgs != null) {
       val keys = listOf("offsetX", "offsetY", "offsetZ", "rotationX", "rotationY", "rotationZ")
       if (keys.any { key -> (faceArgs[key] as? Number)?.toFloat()?.isFinite() == false }) {
@@ -241,7 +243,8 @@ class ArTryonViewPlugin :
             modelUri = modelUri,
             modelSizeM = modelSizeM,
             result = result,
-            faceArgs = faceArgs
+            faceArgs = faceArgs,
+            body = body
           )
         }, 300L)
       }, ContextCompat.getMainExecutor(currentActivity))
@@ -261,19 +264,24 @@ class ArTryonViewPlugin :
     modelUri: String,
     modelSizeM: Float,
     result: MethodChannel.Result,
-    faceArgs: Map<*, *>? = null
+    faceArgs: Map<*, *>? = null,
+    body: Boolean = false
   ) {
     try {
       if (currentActivity.isFinishing || currentActivity.isDestroyed) {
         result.error("NO_ACTIVITY", "Android Activity is no longer available.", null)
         return
       }
-      val target = if (faceArgs != null) ArFaceActivity::class.java else ArPlacementActivity::class.java
+      val target = if (body) ArBodyActivity::class.java else if (faceArgs != null) ArFaceActivity::class.java else ArPlacementActivity::class.java
       val intent = Intent(currentActivity, target).apply {
         putExtra(ArPlacementActivity.EXTRA_MODEL_URI, modelUri)
         putExtra(ArPlacementActivity.EXTRA_MODEL_SIZE_M, modelSizeM)
         if (faceArgs != null) {
           putExtra("region", faceArgs["region"] as? String ?: "faceCenter")
+          if (body) {
+            putExtra("target", faceArgs["target"] as? String ?: "leftWrist")
+            putExtra("camera", faceArgs["camera"] as? String ?: "rear")
+          }
           putExtra("occlusion", faceArgs["occlusion"] as? Boolean ?: false)
           val defaults = mapOf("offsetX" to 0f, "offsetY" to 0.025f, "offsetZ" to 0.06f,
             "rotationX" to 0f, "rotationY" to 0f, "rotationZ" to 0f)
