@@ -27,5 +27,11 @@
       android:screenOrientation="portrait"
       android:exported="false"
       android:theme="@android:style/Theme.Material.Light.NoActionBar.Fullscreen" />
+    <activity
+      android:name=".ar.ArBodyActivity"
+      android:screenOrientation="portrait"
+      android:hardwareAccelerated="true"
+      android:exported="false"
+      android:theme="@android:style/Theme.Material.Light.NoActionBar.Fullscreen" />
   </application>
 </manifest>
