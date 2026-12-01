@@ -4,6 +4,31 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 void main() {
+  test('unified AR targets validate before opening a platform view', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    expect(ArVirtualTryOn.supportsTarget(ArTarget.leftWrist), isTrue);
+    expect(ArVirtualTryOn.supportsTarget(ArTarget.wall), isFalse);
+    expect(ArVirtualTryOn.defaultSize(ArTarget.leftFoot), 0.26);
+    await expectLater(
+      ArVirtualTryOn.open(modelUri: '', target: ArTarget.leftWrist),
+      throwsArgumentError,
+    );
+    await expectLater(
+      ArVirtualTryOn.open(modelUri: 'content://shoe.glb',
+        target: ArTarget.bothFeet, modelSizeM: 0),
+      throwsArgumentError,
+    );
+    await expectLater(
+      ArVirtualTryOn.openUrl(url: 'http://example.com/watch.glb',
+        target: ArTarget.leftWrist),
+      throwsArgumentError,
+    );
+    await expectLater(
+      ArVirtualTryOn.open(modelUri: 'content://model.glb', target: ArTarget.wall),
+      throwsUnsupportedError,
+    );
+  });
+
   test('remote GLB URLs reject insecure or invalid schemes', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     await expectLater(
