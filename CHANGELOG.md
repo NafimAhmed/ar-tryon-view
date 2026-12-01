@@ -1,4 +1,4 @@
-## 0.0.9
+## 0.0.10
 
 - Add experimental unified ArVirtualTryOn target API for wrists, hands, fingers, feet, ankles and rigid body accessories on Android and Web.
 - Add MediaPipe Hand/Pose Landmarker tracking, target-side selection, smoothed 3D transforms, rear/front camera selection and local/remote GLB support.
@@ -9,6 +9,11 @@
 - Add experimental browser GLB Face AR using Three.js and WebXR surface placement on supported devices.
 - Add local web GLB picking, Web registration, and URL entry controls in the example.
 - Web uses CDN-hosted pinned MediaPipe and Three.js versions; requires HTTPS/localhost, CORS for remote GLB, and WebXR hardware for immersive placement. Web facial occlusion is not implemented.
+
+## 0.0.9
+
+- AR integrated with Flutter plugin.
+
 
 ## 0.0.8
 

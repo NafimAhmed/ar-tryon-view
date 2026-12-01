@@ -1,6 +1,6 @@
 name: ar_tryon_view
 description: Flutter AR try-on for face, hands, wrists, fingers and feet, with Android and Web GLB placement and remote model loading.
-version: 0.0.9
+version: 0.0.10
 homepage: https://github.com/NafimAhmed/ar-tryon-view
 repository: https://github.com/NafimAhmed/ar-tryon-view
 issue_tracker: https://github.com/NafimAhmed/ar-tryon-view/issues

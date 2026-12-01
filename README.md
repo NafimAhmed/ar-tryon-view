@@ -108,17 +108,15 @@ To use the new features in this README before publication, add the Git dependenc
 dependencies:
   flutter:
     sdk: flutter
-  ar_tryon_view:
-    git:
-      url: https://github.com/NafimAhmed/ar-tryon-view.git
-      ref: feature/web-and-remote-glb
+  ar_tryon_view: 0.0.10
+    
 ```
 
 ```bash
 flutter pub get
 ```
 
-Once version 0.0.9 is published, the equivalent dependency constraint will be `ar_tryon_view: ^0.0.9`.
+Once version 0.0.9 is published, the equivalent dependency constraint will be `ar_tryon_view: ^0.0.10`.
 
 ### Requirements
 
