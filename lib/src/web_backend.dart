@@ -1,0 +1,198 @@
+// ignore_for_file: deprecated_member_use, avoid_web_libraries_in_flutter
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:html' as html;
+import 'package:flutter/widgets.dart';
+
+typedef WebCommand = Future<void> Function(String method, Object? argument);
+final _previews = <_WebPreviewState>{};
+html.IFrameElement? _active;
+
+String _page(String mode, [bool trackFace = false]) {
+  final base = Uri.parse(html.document.baseUri ?? html.window.location.href);
+  return base.resolve('assets/packages/ar_tryon_view/web/ar.html')
+      .replace(queryParameters: {'mode': mode, 'track': '$trackFace'}).toString();
+}
+
+void _configure(html.IFrameElement frame, String mode, [bool track = false]) {
+  frame
+    ..allow = 'camera; xr-spatial-tracking; fullscreen'
+    ..src = _page(mode, track)
+    ..style.border = '0'
+    ..style.width = '100%'
+    ..style.height = '100%';
+}
+
+Map<String, dynamic>? _decode(html.MessageEvent event) {
+  try {
+    final data = jsonDecode(event.data as String);
+    return data is Map<String, dynamic> && data['arTryOn'] == true ? data : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+void _send(html.IFrameElement frame, Map<String, dynamic> message) {
+  frame.contentWindow?.postMessage(jsonEncode({'arTryOn': true, ...message}), html.window.location.origin);
+}
+
+Widget webPreview({required bool trackFace, required void Function(WebCommand) onCreated}) =>
+    _WebPreview(trackFace: trackFace, onCreated: onCreated);
+
+class _WebPreview extends StatefulWidget {
+  const _WebPreview({required this.trackFace, required this.onCreated});
+  final bool trackFace;
+  final void Function(WebCommand) onCreated;
+  @override
+  State<_WebPreview> createState() => _WebPreviewState();
+}
+
+class _WebPreviewState extends State<_WebPreview> {
+  html.IFrameElement? _frame;
+  final _ready = Completer<void>();
+  final _pending = <int, Completer<void>>{};
+  StreamSubscription<html.MessageEvent>? _subscription;
+  int _id = 0;
+  bool _disposed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _previews.add(this);
+    _subscription = html.window.onMessage.listen((event) {
+      if (event.origin != html.window.location.origin ||
+          event.source != _frame?.contentWindow) return;
+      final data = _decode(event);
+      if (data == null) return;
+      if (data['type'] == 'ready' && !_ready.isCompleted) _ready.complete();
+      final request = _pending.remove(data['id']);
+      if (request != null) {
+        if (data['error'] != null) {
+          request.completeError(StateError(data['error'].toString()));
+        } else {
+          request.complete();
+        }
+      }
+    });
+  }
+
+  Future<void> command(String method, Object? argument) async {
+    if (_disposed) {
+      if (method == 'dispose') return;
+      throw StateError('Web preview disposed.');
+    }
+    await _ready.future.timeout(const Duration(seconds: 20));
+    if (_disposed) throw StateError('Web preview disposed.');
+    final id = ++_id;
+    final result = Completer<void>();
+    _pending[id] = result;
+    _send(_frame!, {'type': 'command', 'id': id, 'method': method,
+      'argument': method == 'setEffectBytes' ? base64Encode(argument! as List<int>) : argument});
+    try {
+      await result.future.timeout(const Duration(seconds: 90));
+    } finally {
+      _pending.remove(id);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => HtmlElementView.fromTagName(
+    tagName: 'iframe',
+    onElementCreated: (element) {
+      final frame = element as html.IFrameElement;
+      _frame = frame;
+      _configure(frame, 'preview', widget.trackFace);
+      widget.onCreated(command);
+    },
+  );
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _previews.remove(this);
+    final frame = _frame;
+    if (frame != null) {
+      _send(frame, {'type': 'command', 'method': 'dispose'});
+      frame.src = 'about:blank';
+    }
+    _subscription?.cancel();
+    for (final result in _pending.values) {
+      if (!result.isCompleted) result.completeError(StateError('Web preview disposed.'));
+    }
+    _pending.clear();
+    super.dispose();
+  }
+}
+
+Future<Map<String, dynamic>?> pickWebModel() async {
+  final input = html.FileUploadInputElement()..accept = '.glb,model/gltf-binary';
+  input.style.display = 'none';
+  html.document.body!.append(input);
+  final result = Completer<Map<String, dynamic>?>();
+  final change = input.onChange.listen((_) {
+    final files = input.files;
+    if (files == null || files.isEmpty) {
+      result.complete(null);
+      return;
+    }
+    final file = files.first;
+    if (!file.name.toLowerCase().endsWith('.glb') || file.size > 50 * 1024 * 1024) {
+      result.completeError(const FormatException('Choose a GLB of at most 50 MiB.'));
+      return;
+    }
+    result.complete({'uri': html.Url.createObjectUrlFromBlob(file),
+      'name': file.name, 'sizeBytes': file.size});
+  });
+  final cancel = input.on['cancel'].listen((_) {
+    if (!result.isCompleted) result.complete(null);
+  });
+  try {
+    input.click();
+    return await result.future;
+  } finally {
+    await change.cancel();
+    await cancel.cancel();
+    input.remove();
+  }
+}
+
+Future<void> openWebModel(Map<String, dynamic> options, {required bool face}) async {
+  if (_active != null) throw StateError('Close the current AR screen first.');
+  final frame = html.IFrameElement();
+  _active = frame;
+  final uri = options['modelUri'] as String;
+  StreamSubscription<html.MessageEvent>? listener;
+  void close() {
+    _send(frame, {'type': 'command', 'method': 'dispose'});
+    listener?.cancel();
+    frame.src = 'about:blank';
+    frame.remove();
+    if (uri.startsWith('blob:')) html.Url.revokeObjectUrl(uri);
+    if (identical(_active, frame)) _active = null;
+  }
+  try {
+    await Future.wait(_previews.map((preview) async {
+      try { await preview.command('stop', null); } catch (_) {}
+    }));
+    listener = html.window.onMessage.listen((event) {
+      if (event.origin != html.window.location.origin || event.source != frame.contentWindow) return;
+      final data = _decode(event);
+      if (data?['type'] == 'ready') _send(frame, {'type': 'model', ...options});
+      if (data?['type'] == 'close') close();
+    });
+    _configure(frame, face ? 'face' : 'floor');
+    frame.style
+      ..position = 'fixed'
+      ..top = '0'
+      ..left = '0'
+      ..width = '100%'
+      ..height = '100%'
+      ..zIndex = '2147483647'
+      ..backgroundColor = '#111';
+    html.document.body!.append(frame);
+  } catch (_) {
+    close();
+    rethrow;
+  }
+}
