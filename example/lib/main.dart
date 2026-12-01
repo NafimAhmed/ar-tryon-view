@@ -85,6 +85,19 @@ class _DemoScreenState extends State<DemoScreen> {
     }
   }
 
+  Future<void> _placeFaceGlb() async {
+    try {
+      final file = await ArFacePlacement.pickGlb();
+      if (file == null || !mounted) return;
+      await ArFacePlacement.open(modelUri: file.uri);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Face AR failed: $e')),
+      );
+    }
+  }
+
   @override
   void dispose() {
     _controller?.dispose();
@@ -111,9 +124,10 @@ class _DemoScreenState extends State<DemoScreen> {
               },
             ),
           ),
-          SafeArea(
+          Flexible(
+            child: SafeArea(
             top: false,
-            child: Padding(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.all(12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -155,9 +169,22 @@ class _DemoScreenState extends State<DemoScreen> {
                     icon: const Icon(Icons.view_in_ar),
                     label: const Text('Choose .glb and place in AR'),
                   ),
+                  const SizedBox(height: 14),
+                  const Text('3. Native 3D Face AR',
+                    style: TextStyle(fontWeight: FontWeight.w700)),
+                  FilledButton.icon(
+                    onPressed: ArFacePlacement.isSupported ? _placeFaceGlb : null,
+                    icon: const Icon(Icons.face_retouching_natural),
+                    label: const Text('Choose .glb and apply to face'),
+                  ),
+                  OutlinedButton(
+                    onPressed: ArTryOnView.isSupported ? _startCamera : null,
+                    child: const Text('Resume camera preview'),
+                  ),
                 ],
               ),
             ),
+          ),
           ),
         ],
       ),

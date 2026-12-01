@@ -1,6 +1,6 @@
 # AR Try-On View
 
-**Flutter augmented reality (AR), virtual eyewear try-on & 3D product placement**
+**Flutter augmented reality (AR), native 3D Face AR, virtual eyewear try-on & 3D product placement**
 
 [![pub.dev](https://img.shields.io/pub/v/ar_tryon_view?label=pub.dev&logo=dart&color=0175C2)](https://pub.dev/packages/ar_tryon_view)
 [![Pub points](https://img.shields.io/pub/points/ar_tryon_view)](https://pub.dev/packages/ar_tryon_view/score)
@@ -12,13 +12,13 @@
 ![Android](https://img.shields.io/badge/Android-CameraX%20%7C%20ARCore-3DDC84?logo=android&logoColor=white)
 ![iOS](https://img.shields.io/badge/iOS-AVFoundation-555555?logo=apple)
 
-Bring interactive product previews into your Flutter application. **ar_tryon_view** is an open-source Flutter plugin for native camera overlays, experimental real-time 2D glasses try-on on Android, and placing GLB 3D models on real-world surfaces using Google ARCore.
+Bring interactive product previews into your Flutter application. **ar_tryon_view** is an open-source Flutter plugin for native camera overlays, experimental real-time 2D glasses try-on and native 3D Face AR on Android, and placing GLB 3D models on real-world surfaces using Google ARCore.
 
 Designed for developers building e-commerce, eyewear shopping, furniture visualization, product catalogs, virtual fitting experiences and augmented reality prototypes.
 
 [Pub.dev](https://pub.dev/packages/ar_tryon_view) · [API reference](https://pub.dev/documentation/ar_tryon_view/latest/) · [Example app](https://github.com/NafimAhmed/ar-tryon-view/tree/improve/package-quality-and-ar-api/example) · [Changelog](https://pub.dev/packages/ar_tryon_view/changelog) · [Report a bug](https://github.com/NafimAhmed/ar-tryon-view/issues/new)
 
-> **Development preview — 0.0.8:** This branch introduces experimental Android face landmark tracking. The badges and pub.dev API reference reflect the published package, which may be older. Native tracking and device compatibility are not yet fully validated. Use the Git dependency below to test these new APIs before publication.
+> **Development preview — 0.0.8:** This branch introduces experimental Android face landmark tracking and native ARCore Augmented Faces. The badges and pub.dev API reference reflect the published package, which may be older. Native tracking and device compatibility are not yet fully validated. Use the Git dependency below to test these new APIs before publication.
 
 ---
 
@@ -27,6 +27,7 @@ Designed for developers building e-commerce, eyewear shopping, furniture visuali
 | Experience | What it offers |
 |---|---|
 | **Virtual eyewear try-on** | Experimental eye-landmark-based 2D glasses positioning, scaling and roll on Android. |
+| **Native 3D Face AR** | Experimental ARCore face-pose tracking, GLB accessories and optional facial mesh depth occlusion. |
 | **Native camera overlay** | Display transparent PNG graphics over a front-facing CameraX or AVFoundation preview. |
 | **3D augmented reality** | Select a local GLB model and place it on a horizontal surface using native Android ARCore. |
 | **Flutter-friendly integration** | A widget, a per-view controller and a dedicated 3D placement API. |
@@ -41,6 +42,7 @@ Designed for developers building e-commerce, eyewear shopping, furniture visuali
 - [Quick start](#quick-start)
 - [Complete Flutter example](#complete-flutter-example)
 - [Dynamic image overlays](#dynamic-image-overlays)
+- [Native 3D Face AR](#native-3d-face-ar)
 - [3D GLB product placement](#3d-glb-product-placement)
 - [API reference](#api-reference)
 - [Architecture](#architecture)
@@ -63,6 +65,10 @@ Designed for developers building e-commerce, eyewear shopping, furniture visuali
 | Automatic 2D overlay position, scale and roll | 🧪 | — | — |
 | Landmark motion smoothing | 🧪 | — | — |
 | Hide tracked effect when eyes are lost | 🧪 | — | — |
+| Native ARCore Augmented Faces | 🧪 | — | — |
+| 3D GLB accessories attached to facial poses | 🧪 | — | — |
+| Configurable region, size, offset and rotation | 🧪 | — | — |
+| Optional face mesh depth occlusion | 🧪 | — | — |
 | Local GLB document picker | ✅ | — | — |
 | ARCore horizontal plane placement | ✅ | — | — |
 | Instant Placement fallback | ✅ | — | — |
@@ -71,7 +77,7 @@ Designed for developers building e-commerce, eyewear shopping, furniture visuali
 
 ✅ Implemented in source · 🧪 Experimental, device testing required · — Not implemented.
 
-The tracking mode is **2D eyewear preview**, not a calibrated physical fitting tool, full 3D facial mesh, clothing generation model or multi-face try-on engine. The static overlay remains the default on both mobile platforms.
+ML Kit tracking is a **2D eyewear preview**; the independent ARCore Face AR mode uses native 3D facial poses and geometry. Neither is a calibrated physical fitting tool or clothing generation model. The static overlay remains the default on both mobile platforms.
 
 ## Installation
 
@@ -341,6 +347,106 @@ The plugin does not fetch remote assets automatically. Download or cache remote 
 
 Tracking is intended for a mostly front-facing user. Profile views, occlusion, low light and unsuitable asset padding can affect alignment. Actual performance has not yet been benchmarked.
 
+## Native 3D Face AR
+
+Use [ARCore Augmented Faces](https://developers.google.com/ar/develop/java/augmented-faces/developer-guide) to attach a local 3D GLB model to a tracked facial pose. This is a separate native front-camera AR screen, not the ML Kit 2D overlay or rear-camera floor placement.
+
+### Quick start
+
+```dart
+if (ArFacePlacement.isSupported) {
+  await ArFacePlacement.pickAndOpen(
+    region: ArFaceRegion.faceCenter,
+    modelSizeM: 0.15,
+  );
+}
+```
+
+Choose a GLB file. The model is rendered automatically when a face is tracked, without tapping or floor detection. ARCore front-camera support, Google Play Services for AR and camera permission are required.
+
+### Customize model alignment
+
+```dart
+final file = await ArFacePlacement.pickGlb();
+if (file != null) {
+  await ArFacePlacement.open(
+    modelUri: file.uri,
+    region: ArFaceRegion.faceCenter,
+    modelSizeM: 0.15,
+    offsetX: 0,
+    offsetY: 0.025,
+    offsetZ: 0.06,
+    rotationX: 0,
+    rotationY: 0,
+    rotationZ: 0,
+    occlusion: true,
+  );
+}
+```
+
+| Option | Meaning |
+|---|---|
+| region | faceCenter, noseTip, foreheadLeft or foreheadRight. |
+| modelSizeM | Longest model dimension in meters; default 0.15. |
+| offsetX / offsetY / offsetZ | Translation in meters relative to the selected pose. |
+| rotationX / rotationY / rotationZ | Model rotation in degrees. |
+| occlusion | Optional depth-only facial mesh; defaults to false. |
+
+Face models are centered on their geometry bounds rather than bottom-aligned as in floor AR. Tune size, position and orientation per asset. Defaults are initial eyewear approximations, not measured fit. For nose or forehead accessories, adjust the offsets. Advanced PBR and transparent lenses are not fully supported.
+
+### Test with a 3D face mask
+
+Use a locally saved curved GLB face mask or glasses model with eye openings, embedded base colors and preferably 16-bit mesh indices. For example, if you have the sample `face_ar_test_mask.glb`, select it from the Android document picker. The sample file is not currently bundled with this repository.
+
+```dart
+await ArFacePlacement.pickAndOpen(
+  region: ArFaceRegion.faceCenter,
+  modelSizeM: 0.15,
+  offsetX: 0.0,
+  offsetY: 0.025,
+  offsetZ: 0.06,
+  rotationX: 0.0,
+  rotationY: 0.0,
+  rotationZ: 0.0,
+  occlusion: false,
+);
+```
+
+On a compatible physical Android device, open the example app, choose **Choose .glb and apply to face**, and select the model. Check face alignment while moving and rotating your head, moving closer or farther from the camera, and briefly leaving the camera frame. Then repeat with `occlusion: true`. The values above are starting points; different assets may require different transforms.
+
+### Live 3D model fitting controls (planned)
+
+A future update will aim to make calibration interactive within the native Face AR screen:
+
+- **Live scaling:** pinch or a slider to change model size.
+- **Position adjustment:** move the model along the face-local X, Y and Z axes.
+- **Rotation adjustment:** adjust pitch, yaw and roll independently.
+- **Reset fitting:** restore the initial model transform.
+- **Calibration feedback:** preview transform changes while face tracking remains active.
+- **Export calibration:** expose the selected transform values for reuse with the same product model.
+
+Currently, size, offsets and rotations are supplied through `ArFacePlacement.open()` or `pickAndOpen()` before opening the native screen. In-screen fitting controls and calibration export are not implemented yet.
+
+### Rendering pipeline
+
+```text
+GLB picker -> Native Face AR Activity
+                      |
+              ARCore front camera
+                      |
+                AugmentedFace
+                      |
+              Face / region pose
+                      |
+         Local offset, rotation, scale
+                      |
+           Shared native GLB renderer
+```
+
+The model disappears when the face stops tracking. Optional occlusion writes the facial mesh to the depth buffer but does not model hair or all real-world occluders. Front-camera world tracking is PAUSED by design, so the screen uses the AugmentedFace tracking state rather than the camera tracking state. ARCore already mirrors the display projection.
+
+**Experimental, Android only:** device compatibility, visual alignment and occlusion require physical-device validation. The launch Future completes when the screen opens; restart the CameraX preview after returning if necessary.
+
 ## 3D GLB product placement
 
 Bring furniture, home decor, appliances or other 3D product models into a physical room using ARCore on supported Android devices.
@@ -427,6 +533,16 @@ ARCore uses the rear camera and needs exclusive access. The existing CameraX pre
 | `clearEffect()` | Remove the image overlay. |
 | `dispose()` | Explicitly release resources; controller is no longer reusable. |
 
+### ArFacePlacement
+
+| API | Purpose |
+|---|---|
+| `ArFacePlacement.isSupported` | Android platform check, not hardware compatibility. |
+| `pickGlb()` | Select local GLB through the shared document picker. |
+| `open(...)` | Launch native Face AR with configurable region and transforms. |
+| `pickAndOpen(...)` | Select and launch Face AR. |
+| `ArFaceRegion` | faceCenter, noseTip, foreheadLeft, foreheadRight. |
+
 ### ArGlbPlacement and ArGlbFile
 
 | API | Purpose |
@@ -472,7 +588,7 @@ The controller and placement methods are asynchronous. Catch `PlatformException`
 | Kotlin / CameraX | Android camera preview and frame analysis |
 | Google ML Kit | On-device face landmark inference |
 | Swift / AVFoundation | iOS front camera and static image overlay |
-| ARCore | Android surface tracking and anchoring |
+| ARCore | Android surface anchoring and separate Augmented Faces 3D tracking |
 | Native GLB renderer | Lightweight embedded-texture 3D visualization |
 
 ## Asset preparation
@@ -497,7 +613,7 @@ The controller and placement methods are asynchronous. Catch `PlatformException`
 
 | Project | Suitable feature |
 |---|---|
-| Online eyewear store | Experimental Android 2D glasses preview; static overlay on iOS |
+| Online eyewear store | Experimental Android 2D and 3D glasses preview; static overlay on iOS |
 | Furniture shopping | Android ARCore floor placement of GLB products |
 | Retail product catalog | Camera overlay and mobile 3D product visualization |
 | Branded camera experiences | Static PNG graphics and promotional overlays |
@@ -527,6 +643,8 @@ Face landmark inference is handled by the device's ML Kit pipeline. This plugin 
 | Camera view is black | Check permission, view layout, lifecycle and other active camera sessions. Retry start after layout. |
 | Tracked glasses are invisible | Make both eyes visible, check Play services/model readiness and use a transparent tightly cropped PNG. |
 | Overlay looks too large or misaligned | Check padding, lens alignment, asset proportions and head pose. The experimental tracker uses a fixed eye-distance scale heuristic. |
+| Face AR model misaligned | Tune offsets, scale, rotation and region; disable occlusion while calibrating. |
+| Face AR unavailable | Check ARCore front-camera support and permission. |
 | iOS does not follow the face | iOS currently supports only static overlays. |
 | AR does not launch | Verify ARCore device compatibility and Google Play Services for AR installation. |
 | GLB file is rejected | Use the .glb format, a readable document URI and a valid positive model size. |
@@ -545,7 +663,7 @@ The inference is on-device once the required model is available. The Play servic
 
 ### Is this a full virtual fitting or 3D face tracking SDK?
 
-No. Current tracked eyewear is an experimental 2D overlay. It does not provide physical measurements, face-mesh anchoring, clothing simulation or realistic occlusion.
+No. The plugin offers experimental 2D eyewear and native Android 3D face-pose rendering with optional facial mesh depth occlusion. It does not provide calibrated physical fit, clothing simulation or complete real-world occlusion.
 
 ### Is GLB placement supported on iOS?
 
@@ -564,7 +682,9 @@ The following are planned directions, not released features or guaranteed delive
 | High | Validate Android tracking, improve eyewear calibration and handle camera lifecycle edge cases. |
 | High | iOS Vision face landmarks and ARKit/RealityKit product placement. |
 | High | Swift Package Manager migration and broader device testing. |
-| Medium | Face-anchored 3D models, image capture and improved rendering. |
+| High | Validate 3D Face AR on real devices and improve model calibration. |
+| High | Interactive live Face AR fitting: scale, X/Y/Z translation, pitch/yaw/roll, reset and calibration export. |
+| Medium | Image capture and improved rendering. |
 | Medium | Remote model loading and caching, Web camera/vision support. |
 | Later | Hand/finger tracking for rings and watches, face mesh effects and occlusion. |
 

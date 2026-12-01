@@ -1,5 +1,5 @@
 name: ar_tryon_view
-description: Flutter AR plugin for camera overlays and Android ARCore 3D GLB product placement, with native CameraX and AVFoundation previews.
+description: Flutter AR virtual try-on plugin with native camera overlays, experimental 3D face tracking, and ARCore GLB product placement.
 version: 0.0.8
 homepage: https://github.com/NafimAhmed/ar-tryon-view
 repository: https://github.com/NafimAhmed/ar-tryon-view
