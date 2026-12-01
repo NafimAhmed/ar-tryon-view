@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'package:flutter/foundation.dart';
 
 import 'package:flutter/services.dart';
 
@@ -35,8 +35,13 @@ class ArGlbPlacement {
 
   static const MethodChannel _channel = MethodChannel('ar_tryon_view/ar');
 
+  /// Whether the native placement API is available on this platform.
+  /// This does not guarantee device-level ARCore compatibility.
+  static bool get isSupported =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
   static void _ensureAndroid() {
-    if (!Platform.isAndroid) {
+    if (!isSupported) {
       throw UnsupportedError(
         'ArGlbPlacement currently supports Android only.',
       );
@@ -58,8 +63,8 @@ class ArGlbPlacement {
         name: result['name'] as String,
         sizeBytes: (result['sizeBytes'] as num?)?.toInt() ?? -1,
       );
-    } on PlatformException catch (e) {
-      throw Exception(e.message ?? 'Could not choose GLB file.');
+    } on PlatformException {
+      rethrow;
     }
   }
 
@@ -69,6 +74,12 @@ class ArGlbPlacement {
     double modelSizeM = 0.55,
   }) async {
     _ensureAndroid();
+    if (modelUri.trim().isEmpty) {
+      throw ArgumentError.value(modelUri, 'modelUri', 'Must not be empty');
+    }
+    if (!modelSizeM.isFinite || modelSizeM <= 0) {
+      throw ArgumentError.value(modelSizeM, 'modelSizeM', 'Must be positive and finite');
+    }
 
     try {
       await _channel.invokeMethod<void>(
@@ -78,8 +89,8 @@ class ArGlbPlacement {
           'modelSizeM': modelSizeM,
         },
       );
-    } on PlatformException catch (e) {
-      throw Exception(e.message ?? 'Could not open AR placement.');
+    } on PlatformException {
+      rethrow;
     }
   }
 
