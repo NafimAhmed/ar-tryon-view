@@ -1,5 +1,9 @@
 ## 0.0.8
 
+- Add experimental native Android 3D Face AR using ARCore Augmented Faces, a dedicated front-camera Activity, face center and region poses, configurable GLB transforms and optional face mesh depth occlusion.
+- Reuse the existing GLB renderer with centered face normalization, preserving floor anchor placement.
+- Add Face AR to the example app and public Dart API.
+
 - Add experimental opt-in Android 2D eyewear tracking using ML Kit eye landmarks, automatic position/scale/roll and smoothing.
 - Preserve the default static overlay behavior on Android and iOS.
 - Add platform capability getters and configurable unsupported-platform fallback.
