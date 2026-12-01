@@ -1,3 +1,11 @@
+## 0.0.9
+
+- Add HTTPS remote GLB loading for Android Face AR and Floor AR, with timeout, 50 MiB limit and GLB 2.0 header validation.
+- Add experimental Flutter Web camera preview, PNG overlay and MediaPipe-based face tracking.
+- Add experimental browser GLB Face AR using Three.js and WebXR surface placement on supported devices.
+- Add local web GLB picking, Web registration, and URL entry controls in the example.
+- Web uses CDN-hosted pinned MediaPipe and Three.js versions; requires HTTPS/localhost, CORS for remote GLB, and WebXR hardware for immersive placement. Web facial occlusion is not implemented.
+
 ## 0.0.8
 
 - Add experimental native Android 3D Face AR using ARCore Augmented Faces, a dedicated front-camera Activity, face center and region poses, configurable GLB transforms and optional face mesh depth occlusion.
