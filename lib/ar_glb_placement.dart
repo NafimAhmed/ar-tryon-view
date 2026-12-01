@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-
 import 'package:flutter/services.dart';
 
 /// Metadata for a user-selected GLB file.
@@ -52,20 +51,13 @@ class ArGlbPlacement {
   static Future<ArGlbFile?> pickGlb() async {
     _ensureAndroid();
 
-    try {
-      final result =
-          await _channel.invokeMapMethod<String, dynamic>('pickGlb');
-
-      if (result == null) return null;
-
-      return ArGlbFile(
-        uri: result['uri'] as String,
-        name: result['name'] as String,
-        sizeBytes: (result['sizeBytes'] as num?)?.toInt() ?? -1,
-      );
-    } on PlatformException {
-      rethrow;
-    }
+    final result = await _channel.invokeMapMethod<String, dynamic>('pickGlb');
+    if (result == null) return null;
+    return ArGlbFile(
+      uri: result['uri'] as String,
+      name: result['name'] as String,
+      sizeBytes: (result['sizeBytes'] as num?)?.toInt() ?? -1,
+    );
   }
 
   /// Opens the native ARCore placement screen for a selected GLB.
@@ -78,20 +70,15 @@ class ArGlbPlacement {
       throw ArgumentError.value(modelUri, 'modelUri', 'Must not be empty');
     }
     if (!modelSizeM.isFinite || modelSizeM <= 0) {
-      throw ArgumentError.value(modelSizeM, 'modelSizeM', 'Must be positive and finite');
+      throw ArgumentError.value(
+        modelSizeM, 'modelSizeM', 'Must be positive and finite',
+      );
     }
 
-    try {
-      await _channel.invokeMethod<void>(
-        'openAr',
-        <String, dynamic>{
-          'modelUri': modelUri,
-          'modelSizeM': modelSizeM,
-        },
-      );
-    } on PlatformException {
-      rethrow;
-    }
+    await _channel.invokeMethod<void>('openAr', <String, dynamic>{
+      'modelUri': modelUri,
+      'modelSizeM': modelSizeM,
+    });
   }
 
   /// Picks a GLB and immediately opens it in AR.
