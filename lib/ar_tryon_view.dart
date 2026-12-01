@@ -33,7 +33,7 @@ class ArTryOnView extends StatefulWidget {
   static bool get supportsFaceTracking =>
       kIsWeb || defaultTargetPlatform == TargetPlatform.android;
 
-  /// Whether the native camera preview is available on this platform.
+  /// Whether the camera preview is available on this platform.
   static bool get isSupported => kIsWeb ||
       (defaultTargetPlatform == TargetPlatform.android ||
           defaultTargetPlatform == TargetPlatform.iOS);
@@ -103,7 +103,12 @@ class ArTryOnController {
         _channel = MethodChannel('ar_tryon_view/method_$id'),
         _webCommand = null;
 
-  ArTryOnController._web(this._webCommand) : _id = -1, _channel = null;
+  ArTryOnController._web(browser.WebCommand command)
+      : _webCommand = command,
+        _id = _nextWebId--,
+        _channel = null;
+
+  static int _nextWebId = -1;
 
   final int _id;
   final MethodChannel? _channel;
@@ -116,10 +121,10 @@ class ArTryOnController {
 
   int get id => _id;
 
-  /// Starts the native front camera.
+  /// Starts the front camera.
   Future<void> start() => _invoke('start');
 
-  /// Stops the native front camera.
+  /// Stops the front camera.
   Future<void> stop() => _invoke('stop');
 
   /// Shows PNG/JPG bytes over the camera preview.
