@@ -1,5 +1,6 @@
 import 'package:ar_tryon_view/ar_tryon_view.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 void main() {
@@ -37,6 +38,7 @@ class _DemoScreenState extends State<DemoScreen> {
     _starting = true;
 
     try {
+      if (!kIsWeb) {
       final status = await Permission.camera.request();
       if (!status.isGranted) {
         if (!mounted) return;
@@ -46,6 +48,8 @@ class _DemoScreenState extends State<DemoScreen> {
         return;
       }
 
+      }
+      if (!mounted) return;
       await _controller?.start();
     } catch (e) {
       if (!mounted) return;
@@ -98,6 +102,37 @@ class _DemoScreenState extends State<DemoScreen> {
     }
   }
 
+  Future<void> _openRemote({required bool face}) async {
+    var url = '';
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(face ? 'Face AR model URL' : 'Floor AR model URL'),
+        content: TextField(
+          autofocus: true,
+          keyboardType: TextInputType.url,
+          onChanged: (value) => url = value,
+          decoration: const InputDecoration(hintText: 'https://example.com/model.glb'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, url.trim()), child: const Text('Open')),
+        ],
+      ),
+    );
+    if (selected == null || selected.isEmpty || !mounted) return;
+    try {
+      if (face) {
+        await ArFacePlacement.openUrl(url: selected);
+      } else {
+        await ArGlbPlacement.openUrl(url: selected);
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('GLB URL error: $error')));
+    }
+  }
+
   @override
   void dispose() {
     _controller?.dispose();
@@ -119,7 +154,7 @@ class _DemoScreenState extends State<DemoScreen> {
               onCreated: (controller) {
                 _controller = controller;
                 WidgetsBinding.instance.addPostFrameCallback((_) {
-                  _startCamera();
+                  if (!kIsWeb) _startCamera();
                 });
               },
             ),
@@ -169,13 +204,23 @@ class _DemoScreenState extends State<DemoScreen> {
                     icon: const Icon(Icons.view_in_ar),
                     label: const Text('Choose .glb and place in AR'),
                   ),
+                  OutlinedButton.icon(
+                    onPressed: ArGlbPlacement.isSupported ? () => _openRemote(face: false) : null,
+                    icon: const Icon(Icons.link),
+                    label: const Text('Open Floor AR from URL'),
+                  ),
                   const SizedBox(height: 14),
-                  const Text('3. Native 3D Face AR',
+                  const Text('3. 3D Face AR',
                     style: TextStyle(fontWeight: FontWeight.w700)),
                   FilledButton.icon(
                     onPressed: ArFacePlacement.isSupported ? _placeFaceGlb : null,
                     icon: const Icon(Icons.face_retouching_natural),
                     label: const Text('Choose .glb and apply to face'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: ArFacePlacement.isSupported ? () => _openRemote(face: true) : null,
+                    icon: const Icon(Icons.link),
+                    label: const Text('Open Face AR from URL'),
                   ),
                   OutlinedButton(
                     onPressed: ArTryOnView.isSupported ? _startCamera : null,
