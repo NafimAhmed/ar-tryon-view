@@ -11,7 +11,7 @@ import 'src/web_backend_stub.dart'
 /// ARCore facial poses, expressed in face-local coordinates.
 enum ArFaceRegion { faceCenter, noseTip, foreheadLeft, foreheadRight }
 
-/// Experimental native Android 3D face try-on using ARCore Augmented Faces.
+/// Experimental 3D face try-on using ARCore on Android and MediaPipe/Three.js on Web.
 ///
 /// Does not use the ML Kit 2D overlay or create world anchors.
 class ArFacePlacement {
@@ -25,9 +25,9 @@ class ArFacePlacement {
 
   static Future<ArGlbFile?> pickGlb() => ArGlbPlacement.pickGlb();
 
-  /// Opens a native front-camera AR screen with a face-relative GLB model.
+  /// Opens a front-camera AR screen with a face-relative GLB model.
   ///
-  /// Size is the longest model dimension in meters. Offsets are in meters,
+  /// Size is the longest model dimension in meters (approximate on Web). Offsets are in meters,
   /// relative to the chosen pose; rotations are in degrees. Model geometry
   /// is centered on its bounds before applying the offsets and rotations.
   /// The future completes when the screen is launched, not when it closes.
