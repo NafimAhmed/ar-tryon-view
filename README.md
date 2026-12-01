@@ -396,6 +396,39 @@ if (file != null) {
 
 Face models are centered on their geometry bounds rather than bottom-aligned as in floor AR. Tune size, position and orientation per asset. Defaults are initial eyewear approximations, not measured fit. For nose or forehead accessories, adjust the offsets. Advanced PBR and transparent lenses are not fully supported.
 
+### Test with a 3D face mask
+
+Use a locally saved curved GLB face mask or glasses model with eye openings, embedded base colors and preferably 16-bit mesh indices. For example, if you have the sample `face_ar_test_mask.glb`, select it from the Android document picker. The sample file is not currently bundled with this repository.
+
+```dart
+await ArFacePlacement.pickAndOpen(
+  region: ArFaceRegion.faceCenter,
+  modelSizeM: 0.15,
+  offsetX: 0.0,
+  offsetY: 0.025,
+  offsetZ: 0.06,
+  rotationX: 0.0,
+  rotationY: 0.0,
+  rotationZ: 0.0,
+  occlusion: false,
+);
+```
+
+On a compatible physical Android device, open the example app, choose **Choose .glb and apply to face**, and select the model. Check face alignment while moving and rotating your head, moving closer or farther from the camera, and briefly leaving the camera frame. Then repeat with `occlusion: true`. The values above are starting points; different assets may require different transforms.
+
+### Live 3D model fitting controls (planned)
+
+A future update will aim to make calibration interactive within the native Face AR screen:
+
+- **Live scaling:** pinch or a slider to change model size.
+- **Position adjustment:** move the model along the face-local X, Y and Z axes.
+- **Rotation adjustment:** adjust pitch, yaw and roll independently.
+- **Reset fitting:** restore the initial model transform.
+- **Calibration feedback:** preview transform changes while face tracking remains active.
+- **Export calibration:** expose the selected transform values for reuse with the same product model.
+
+Currently, size, offsets and rotations are supplied through `ArFacePlacement.open()` or `pickAndOpen()` before opening the native screen. In-screen fitting controls and calibration export are not implemented yet.
+
 ### Rendering pipeline
 
 ```text
@@ -652,6 +685,7 @@ The following are planned directions, not released features or guaranteed delive
 | High | iOS Vision face landmarks and ARKit/RealityKit product placement. |
 | High | Swift Package Manager migration and broader device testing. |
 | High | Validate 3D Face AR on real devices and improve model calibration. |
+| High | Interactive live Face AR fitting: scale, X/Y/Z translation, pitch/yaw/roll, reset and calibration export. |
 | Medium | Image capture and improved rendering. |
 | Medium | Remote model loading and caching, Web camera/vision support. |
 | Later | Hand/finger tracking for rings and watches, face mesh effects and occlusion. |
