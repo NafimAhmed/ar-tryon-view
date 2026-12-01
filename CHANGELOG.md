@@ -1,3 +1,12 @@
+## 0.0.8
+
+- Add experimental opt-in Android 2D eyewear tracking using ML Kit eye landmarks, automatic position/scale/roll and smoothing.
+- Preserve the default static overlay behavior on Android and iOS.
+- Add platform capability getters and configurable unsupported-platform fallback.
+- Validate GLB placement arguments and preserve native error codes.
+- Improve camera cleanup, asset byte handling, package metadata and documentation.
+- Update example and add platform/argument tests.
+
 ## 0.0.7
 
 - AR integrated with Flutter plugin.
@@ -20,8 +29,14 @@
 
 ## 0.0.3
 
+- Historical release; detailed notes were not recorded.
+
 ## 0.0.2
 
+- Historical release; detailed notes were not recorded.
+
 ## 0.0.1
+
+- Historical release; detailed notes were not recorded.
 
 
