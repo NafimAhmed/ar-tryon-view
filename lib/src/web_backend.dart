@@ -160,6 +160,7 @@ Future<Map<String, dynamic>?> pickWebModel() async {
 Future<void> openWebModel(Map<String, dynamic> options, {required bool face}) async {
   if (_active != null) throw StateError('Close the current AR screen first.');
   final frame = html.IFrameElement();
+  final closeButton = html.ButtonElement()..text = 'Close AR';
   _active = frame;
   final uri = options['modelUri'] as String;
   StreamSubscription<html.MessageEvent>? listener;
@@ -168,12 +169,13 @@ Future<void> openWebModel(Map<String, dynamic> options, {required bool face}) as
     listener?.cancel();
     frame.src = 'about:blank';
     frame.remove();
+    closeButton.remove();
     if (uri.startsWith('blob:')) html.Url.revokeObjectUrl(uri);
     if (identical(_active, frame)) _active = null;
   }
   try {
     await Future.wait(_previews.map((preview) async {
-      try { await preview.command('stop', null); } catch (_) {}
+      try { await preview.command('stop', null).timeout(const Duration(seconds: 5)); } catch (_) {}
     }));
     listener = html.window.onMessage.listen((event) {
       if (event.origin != html.window.location.origin || event.source != frame.contentWindow) return;
@@ -191,6 +193,17 @@ Future<void> openWebModel(Map<String, dynamic> options, {required bool face}) as
       ..zIndex = '2147483647'
       ..backgroundColor = '#111';
     html.document.body!.append(frame);
+    closeButton.style
+      ..position = 'fixed'
+      ..right = '12px'
+      ..top = '12px'
+      ..zIndex = '2147483647'
+      ..padding = '10px'
+      ..borderRadius = '8px'
+      ..backgroundColor = '#222'
+      ..color = '#fff';
+    closeButton.onClick.listen((_) => close());
+    html.document.body!.append(closeButton);
   } catch (_) {
     close();
     rethrow;
