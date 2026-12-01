@@ -61,6 +61,7 @@ async function start(){
  if(startPromise)return startPromise;
  const token=++generation;
  startPromise=(async()=>{
+   if(mode==='face'&&!modelPivot)throw new Error('Wait until the 3D model is loaded.');
    if(!navigator.mediaDevices?.getUserMedia)throw new Error('Camera requires HTTPS or localhost and a supported browser.');
    const next=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}}});
    if(disposed||token!==generation){next.getTracks().forEach(t=>t.stop());return;}
@@ -85,7 +86,7 @@ function landmarkPoint(lm,i){return {x:lm[i].x*canvas.width,y:lm[i].y*canvas.hei
 function drawImage(lm){
  const w=canvas.width,h=canvas.height;
  ctx.clearRect(0,0,w,h);if(!image)return;
- if(!tracked){const s=Math.min(w/image.width,h/image.height);ctx.drawImage(image,(w-image.width*s)/2,(h-image.height*s)/2,image.width*s,image.height*s);return;}
+ if(!tracked){const s=Math.min(w/image.width,h/image.height);ctx.save();ctx.translate(w,0);ctx.scale(-1,1);ctx.drawImage(image,(w-image.width*s)/2,(h-image.height*s)/2,image.width*s,image.height*s);ctx.restore();return;}
  if(!lm)return;
  const a=landmarkPoint(lm,33),b=landmarkPoint(lm,263),width=Math.hypot(b.x-a.x,b.y-a.y)*1.25;
  const left=a.x<b.x?a:b,right=a.x<b.x?b:a;
@@ -138,7 +139,7 @@ async function setEffect(encoded){
 }
 async function loadBytes(url){
  const target=new URL(url,location.href);
- if(!['https:','blob:'].includes(target.protocol))throw new Error('Use an HTTPS GLB URL or a selected local GLB.');
+ if(!['https:','blob:'].includes(target.protocol)||target.username||target.password)throw new Error('Use an HTTPS GLB URL or a selected local GLB.');
  modelAbort=new AbortController();const timer=setTimeout(()=>modelAbort.abort(),60000);
  try{
    const response=await fetch(target,{signal:modelAbort.signal,credentials:'omit',redirect:'error'});
@@ -225,6 +226,7 @@ addEventListener('message',event=>{
  if(data.type==='model'&&mode!=='preview'){setupModel(data).catch(fail);return;}
  if(data.type!=='command')return;
  if(data.method==='dispose'&&data.id==null){dispose();return;}
+ if(data.method==='stop'){stop();tell('result',{id:data.id});return;}
  messageChain=messageChain.catch(()=>{}).then(async()=>{
    try{
      switch(data.method){
