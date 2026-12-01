@@ -32,6 +32,7 @@ import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
 import com.nafim.ar_tryon_view.ar.ArPlacementActivity
+import com.nafim.ar_tryon_view.ar.ArFaceActivity
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
@@ -104,6 +105,7 @@ class ArTryonViewPlugin :
     when (call.method) {
       "pickGlb" -> pickGlb(result)
       "openAr" -> openAr(call, result)
+      "openFaceAr" -> openAr(call, result, face = true)
       else -> result.notImplemented()
     }
   }
@@ -188,7 +190,7 @@ class ArTryonViewPlugin :
     return true
   }
 
-  private fun openAr(call: MethodCall, result: MethodChannel.Result) {
+  private fun openAr(call: MethodCall, result: MethodChannel.Result, face: Boolean = false) {
     val currentActivity = activity
     if (currentActivity == null) {
       result.error("NO_ACTIVITY", "Android Activity is not available.", null)
@@ -197,7 +199,7 @@ class ArTryonViewPlugin :
 
     val args = call.arguments as? Map<*, *>
     val modelUri = args?.get("modelUri") as? String
-    val modelSizeM = (args?.get("modelSizeM") as? Number)?.toFloat() ?: 0.55f
+    val modelSizeM = (args?.get("modelSizeM") as? Number)?.toFloat() ?: if (face) 0.15f else 0.55f
 
     if (!modelSizeM.isFinite() || modelSizeM <= 0f) {
       result.error("INVALID_MODEL_SIZE", "Model size must be positive and finite.", null)
@@ -207,6 +209,15 @@ class ArTryonViewPlugin :
     if (modelUri.isNullOrBlank()) {
       result.error("MODEL_REQUIRED", "Choose a .glb model first.", null)
       return
+    }
+
+    val faceArgs = if (face) args ?: emptyMap<Any, Any>() else null
+    if (faceArgs != null) {
+      val keys = listOf("offsetX", "offsetY", "offsetZ", "rotationX", "rotationY", "rotationZ")
+      if (keys.any { key -> (faceArgs[key] as? Number)?.toFloat()?.isFinite() == false }) {
+        result.error("INVALID_FACE_TRANSFORM", "Face offsets and rotations must be finite.", null)
+        return
+      }
     }
 
     // This plugin also owns a CameraX front-camera preview. ARCore needs
@@ -229,7 +240,8 @@ class ArTryonViewPlugin :
             currentActivity = currentActivity,
             modelUri = modelUri,
             modelSizeM = modelSizeM,
-            result = result
+            result = result,
+            faceArgs = faceArgs
           )
         }, 300L)
       }, ContextCompat.getMainExecutor(currentActivity))
@@ -238,7 +250,8 @@ class ArTryonViewPlugin :
         currentActivity = currentActivity,
         modelUri = modelUri,
         modelSizeM = modelSizeM,
-        result = result
+        result = result,
+        faceArgs = faceArgs
       )
     }
   }
@@ -247,12 +260,27 @@ class ArTryonViewPlugin :
     currentActivity: Activity,
     modelUri: String,
     modelSizeM: Float,
-    result: MethodChannel.Result
+    result: MethodChannel.Result,
+    faceArgs: Map<*, *>? = null
   ) {
     try {
-      val intent = Intent(currentActivity, ArPlacementActivity::class.java).apply {
+      if (currentActivity.isFinishing || currentActivity.isDestroyed) {
+        result.error("NO_ACTIVITY", "Android Activity is no longer available.", null)
+        return
+      }
+      val target = if (faceArgs != null) ArFaceActivity::class.java else ArPlacementActivity::class.java
+      val intent = Intent(currentActivity, target).apply {
         putExtra(ArPlacementActivity.EXTRA_MODEL_URI, modelUri)
         putExtra(ArPlacementActivity.EXTRA_MODEL_SIZE_M, modelSizeM)
+        if (faceArgs != null) {
+          putExtra("region", faceArgs["region"] as? String ?: "faceCenter")
+          putExtra("occlusion", faceArgs["occlusion"] as? Boolean ?: false)
+          val defaults = mapOf("offsetX" to 0f, "offsetY" to 0.025f, "offsetZ" to 0.06f,
+            "rotationX" to 0f, "rotationY" to 0f, "rotationZ" to 0f)
+          for ((key, defaultValue) in defaults) {
+            putExtra(key, (faceArgs[key] as? Number)?.toFloat() ?: defaultValue)
+          }
+        }
       }
       currentActivity.startActivity(intent)
       result.success(true)
