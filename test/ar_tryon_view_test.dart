@@ -1,7 +1,43 @@
 import 'package:ar_tryon_view/ar_tryon_view.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 void main() {
+  tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+  test('platform support flags distinguish Android and iOS', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    expect(ArTryOnView.isSupported, isTrue);
+    expect(ArTryOnView.supportsFaceTracking, isTrue);
+    expect(ArGlbPlacement.isSupported, isTrue);
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    expect(ArTryOnView.isSupported, isTrue);
+    expect(ArTryOnView.supportsFaceTracking, isFalse);
+    expect(ArGlbPlacement.isSupported, isFalse);
+  });
+
+  test('rejects invalid placement arguments before invoking native code', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    await expectLater(ArGlbPlacement.open(modelUri: ''), throwsArgumentError);
+    await expectLater(
+      ArGlbPlacement.open(modelUri: 'content://model.glb', modelSizeM: 0),
+      throwsArgumentError,
+    );
+    await expectLater(
+      ArGlbPlacement.open(modelUri: 'content://model.glb', modelSizeM: double.nan),
+      throwsArgumentError,
+    );
+  });
+
+  testWidgets('renders caller fallback on an unsupported platform', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    await tester.pumpWidget(ArTryOnView(
+      unsupportedBuilder: (_) => const Text('Not supported', textDirection: TextDirection.ltr),
+    ));
+    expect(find.text('Not supported'), findsOneWidget);
+  });
+
   test('ArGlbFile formats megabyte sizes', () {
     const file = ArGlbFile(
       uri: 'content://example/model.glb',
