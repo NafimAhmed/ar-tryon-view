@@ -30,7 +30,7 @@ class ArGlbFile {
   }
 }
 
-/// Native Android ARCore GLB placement API.
+/// Android ARCore and experimental WebXR GLB placement API.
 ///
 /// This is intentionally separate from the existing CameraX/front-camera
 /// try-on pipeline so current try-on behavior remains unchanged.
@@ -44,7 +44,7 @@ class ArGlbPlacement {
   static bool get isSupported =>
       kIsWeb || defaultTargetPlatform == TargetPlatform.android;
 
-  static void _ensureAndroid() {
+  static void _ensureSupported() {
     if (!isSupported) {
       throw UnsupportedError(
         'ArGlbPlacement currently supports Android and Web.',
@@ -52,9 +52,9 @@ class ArGlbPlacement {
     }
   }
 
-  /// Opens the Android document picker and accepts only a .glb file.
+  /// Opens the platform document picker and accepts only a .glb file.
   static Future<ArGlbFile?> pickGlb() async {
-    _ensureAndroid();
+    _ensureSupported();
 
     final result = kIsWeb
         ? await browser.pickWebModel()
@@ -67,12 +67,12 @@ class ArGlbPlacement {
     );
   }
 
-  /// Opens the native ARCore placement screen for a selected GLB.
+  /// Opens the ARCore or WebXR placement screen for a selected GLB.
   static Future<void> open({
     required String modelUri,
     double modelSizeM = 0.55,
   }) async {
-    _ensureAndroid();
+    _ensureSupported();
     if (modelUri.trim().isEmpty) {
       throw ArgumentError.value(modelUri, 'modelUri', 'Must not be empty');
     }
@@ -99,7 +99,7 @@ class ArGlbPlacement {
     required String url,
     double modelSizeM = 0.55,
   }) async {
-    _ensureAndroid();
+    _ensureSupported();
     validateModelUrl(url);
     if (!modelSizeM.isFinite || modelSizeM <= 0) {
       throw ArgumentError.value(modelSizeM, 'modelSizeM');
