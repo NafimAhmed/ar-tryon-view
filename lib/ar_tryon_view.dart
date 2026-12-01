@@ -7,6 +7,7 @@ import 'src/web_backend_stub.dart'
 
 export 'ar_glb_placement.dart';
 export 'ar_face_placement.dart';
+export 'ar_virtual_try_on.dart';
 
 /// Front-camera preview with a transparent PNG overlay.
 ///
