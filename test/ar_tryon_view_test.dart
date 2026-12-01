@@ -4,6 +4,26 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 void main() {
+  test('native Face AR rejects invalid model and transform inputs', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    expect(ArFacePlacement.isSupported, isTrue);
+    await expectLater(ArFacePlacement.open(modelUri: ''), throwsArgumentError);
+    await expectLater(
+      ArFacePlacement.open(modelUri: 'content://test.glb', modelSizeM: 0),
+      throwsArgumentError,
+    );
+    await expectLater(
+      ArFacePlacement.open(modelUri: 'content://test.glb', offsetZ: double.nan),
+      throwsArgumentError,
+    );
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    expect(ArFacePlacement.isSupported, isFalse);
+    await expectLater(
+      ArFacePlacement.open(modelUri: 'content://test.glb'),
+      throwsUnsupportedError,
+    );
+  });
+
   tearDown(() => debugDefaultTargetPlatformOverride = null);
 
   test('platform support flags distinguish Android and iOS', () {
