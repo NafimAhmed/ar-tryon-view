@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -75,7 +74,12 @@ class _ArTryOnViewState extends State<ArTryOnView> {
     }
 
     return widget.unsupportedBuilder?.call(context) ??
-        const Center(child: Text('AR camera preview is unavailable on this platform.', textDirection: TextDirection.ltr));
+        const Center(
+          child: Text(
+            'AR camera preview is unavailable on this platform.',
+            textDirection: TextDirection.ltr,
+          ),
+        );
   }
 }
 
