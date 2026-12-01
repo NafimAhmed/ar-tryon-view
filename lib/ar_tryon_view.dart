@@ -14,12 +14,21 @@ class ArTryOnView extends StatefulWidget {
     this.onCreated,
     this.creationParams,
     this.unsupportedBuilder,
+    this.trackFace = false,
   });
 
   final void Function(ArTryOnController controller)? onCreated;
 
   /// Optional fallback for unsupported platforms.
   final WidgetBuilder? unsupportedBuilder;
+
+  /// Experimental Android-only 2D eyewear tracking. Set before creating the view.
+  /// The effect image should be tightly cropped around the glasses.
+  final bool trackFace;
+
+  /// Whether experimental face tracking is available on this platform.
+  static bool get supportsFaceTracking =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   /// Whether the native camera preview is available on this platform.
   static bool get isSupported => !kIsWeb &&
@@ -42,7 +51,10 @@ class _ArTryOnViewState extends State<ArTryOnView> {
 
   @override
   Widget build(BuildContext context) {
-    final params = widget.creationParams ?? const <String, dynamic>{};
+    final params = <String, dynamic>{
+      ...?widget.creationParams,
+      'trackFace': widget.trackFace,
+    };
 
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return AndroidView(
