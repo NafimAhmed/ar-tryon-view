@@ -8,5 +8,5 @@ Widget webPreview({required bool trackFace, required void Function(WebCommand) o
 Future<Map<String, dynamic>?> pickWebModel() =>
     Future.error(UnsupportedError('Web only'));
 
-Future<void> openWebModel(Map<String, dynamic> options, {required bool face}) =>
+Future<void> openWebModel(Map<String, dynamic> options, {required bool face, bool body = false}) =>
     Future.error(UnsupportedError('Web only'));
