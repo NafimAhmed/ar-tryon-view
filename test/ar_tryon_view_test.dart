@@ -4,6 +4,22 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 void main() {
+  test('remote GLB URLs reject insecure or invalid schemes', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    await expectLater(
+      ArFacePlacement.openUrl(url: 'http://example.com/model.glb'),
+      throwsArgumentError,
+    );
+    await expectLater(
+      ArGlbPlacement.openUrl(url: 'file:///model.glb'),
+      throwsArgumentError,
+    );
+    await expectLater(
+      ArFacePlacement.openUrl(url: 'https://example.com/model.glb', modelSizeM: 0),
+      throwsArgumentError,
+    );
+  });
+
   test('native Face AR rejects invalid model and transform inputs', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     expect(ArFacePlacement.isSupported, isTrue);
