@@ -118,11 +118,13 @@ class _DemoScreenState extends State<DemoScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
+                  Text(
                     ArTryOnView.supportsFaceTracking
                         ? '1. Experimental eyewear tracking'
                         : '1. PNG camera overlay',
-                    style: TextStyle(fontWeight: FontWeight.w700),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Row(
