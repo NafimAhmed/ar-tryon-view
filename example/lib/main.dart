@@ -39,15 +39,14 @@ class _DemoScreenState extends State<DemoScreen> {
 
     try {
       if (!kIsWeb) {
-      final status = await Permission.camera.request();
-      if (!status.isGranted) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Camera permission denied')),
-        );
-        return;
-      }
-
+        final status = await Permission.camera.request();
+        if (!status.isGranted) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Camera permission denied')),
+          );
+          return;
+        }
       }
       if (!mounted) return;
       await _controller?.start();
