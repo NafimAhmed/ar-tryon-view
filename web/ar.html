@@ -22,7 +22,9 @@ button:disabled{opacity:.5;cursor:default}button[hidden]{display:none}
 <div id="controls"><button id="start">Start camera</button><button id="xr" hidden disabled>Enter Floor AR</button><button id="close" hidden>Close</button></div>
 <script type="module">
 const params=new URLSearchParams(location.search), mode=params.get('mode')||'preview';
-const tracked=params.get('track')==='true'||mode==='face';
+const bodyMode=mode==='body', nativeBody=bodyMode&&params.get('native')==='true';
+const tracked=params.get('track')==='true'||mode==='face'||bodyMode;
+let extraPivot=null;
 const stage=document.querySelector('#stage'), visual=document.querySelector('#visual'), video=document.querySelector('video'), canvas=document.querySelector('#overlay'), ctx=canvas.getContext('2d'), status=document.querySelector('#status'), startBtn=document.querySelector('#start'), xrBtn=document.querySelector('#xr'), closeBtn=document.querySelector('#close');
 let stream, detector, detectorPromise, image, frameId=0, generation=0, running=false, disposed=false, lastTime=-1, lastResult, startPromise, options, renderer, scene, camera, modelRoot, modelPivot, THREE, GLTFLoader, xrSession, hitSource, reticle, placed=false, modelAbort;
 let messageChain=Promise.resolve();
@@ -38,7 +40,7 @@ function resize(){
  if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}
  if(renderer&&!renderer.xr.isPresenting){
    renderer.setSize(cw,ch,false);
-   if(mode==='face'){camera.left=-cw/2;camera.right=cw/2;camera.top=ch/2;camera.bottom=-ch/2;}
+   if(mode==='face'||bodyMode){camera.left=-cw/2;camera.right=cw/2;camera.top=ch/2;camera.bottom=-ch/2;}
    else camera.aspect=cw/ch;
    camera.updateProjectionMatrix();
  }
@@ -46,9 +48,9 @@ function resize(){
 addEventListener('resize',resize);video.addEventListener('loadedmetadata',resize);
 async function initDetector(){
  if(!detectorPromise) detectorPromise=(async()=>{
-   const {FaceLandmarker,FilesetResolver}=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/+esm');
+   const {FaceLandmarker,HandLandmarker,PoseLandmarker,FilesetResolver}=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/+esm');
    const vision=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm');
-   const result=await FaceLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'},runningMode:'VIDEO',numFaces:1,outputFacialTransformationMatrixes:true});
+   const result=bodyMode?(isHandTarget(options.target)?await HandLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:0.5,minHandPresenceConfidence:0.5,minTrackingConfidence:0.5}):await PoseLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:0.5,minPosePresenceConfidence:0.5,minTrackingConfidence:0.5})):await FaceLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'},runningMode:'VIDEO',numFaces:1,outputFacialTransformationMatrixes:true});
    if(disposed){result.close();throw new Error('AR view closed.');}
    detector=result;
    return result;
@@ -61,15 +63,15 @@ async function start(){
  if(startPromise)return startPromise;
  const token=++generation;
  startPromise=(async()=>{
-   if(mode==='face'&&!modelPivot)throw new Error('Wait until the 3D model is loaded.');
+   if((mode==='face'||bodyMode)&&!modelPivot)throw new Error('Wait until the 3D model is loaded.');
    if(!navigator.mediaDevices?.getUserMedia)throw new Error('Camera requires HTTPS or localhost and a supported browser.');
-   const next=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}}});
+   const next=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:bodyMode&&options.camera!=='front'?'environment':'user',width:{ideal:1280},height:{ideal:720}}});
    if(disposed||token!==generation){next.getTracks().forEach(t=>t.stop());return;}
    stream=next;video.srcObject=stream;
    await video.play();
-   if(tracked){show('Loading face tracking model…');await initDetector();}
+   if(tracked){show('Loading tracking model…');await initDetector();}
    if(disposed||token!==generation)return;
-   running=true;lastTime=-1;lastResult=null;startBtn.hidden=true;resize();show(tracked?'Look into the camera':'');
+   running=true;lastTime=-1;lastResult=null;startBtn.hidden=true;resize();show(bodyMode?'Keep the selected body part visible.':tracked?'Look into the camera':'');
    frameId=requestAnimationFrame(loop);
  })().catch(e=>{stop();throw e;}).finally(()=>{startPromise=null;});
  return startPromise;
@@ -78,8 +80,8 @@ function stop(){
  generation++;running=false;cancelAnimationFrame(frameId);
  stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;
  lastResult=null;ctx.clearRect(0,0,canvas.width,canvas.height);
- if(modelPivot)modelPivot.visible=false;
- if(mode==='face'&&renderer)renderer.render(scene,camera);
+ if(modelPivot)modelPivot.visible=false;if(extraPivot)extraPivot.visible=false;
+ if((mode==='face'||bodyMode)&&renderer)renderer.render(scene,camera);
  if(!disposed&&mode!=='floor')startBtn.hidden=false;
 }
 function landmarkPoint(lm,i){return {x:lm[i].x*canvas.width,y:lm[i].y*canvas.height};}
@@ -121,6 +123,95 @@ function faceModel(lm,result){
  }
  renderer.render(scene,camera);
 }
+// Body-part rigid transforms, using image positions and world-landmark axes.
+function isHandTarget(t){return /Hand$|Wrist$|Finger$/.test(t);}
+function vec(lm,i){const p=lm[i];return new THREE.Vector3(p.x,-p.y,-p.z);}
+function screenPoint(lm,i){return new THREE.Vector3((lm[i].x-.5)*canvas.width,(.5-lm[i].y)*canvas.height,0);}
+function reliable(lm,ids){return !!lm&&ids.every(i=>lm[i]&&Number.isFinite(lm[i].x)&&Number.isFinite(lm[i].y)&&(lm[i].visibility??1)>=.5);}
+function ratio(lm,world,a,b){
+ const p=screenPoint(lm,a).distanceTo(screenPoint(lm,b));
+ const d=vec(world,a).sub(vec(world,b));const projected=Math.hypot(d.x,d.y);
+ return projected>.008&&p>3?p/projected:0;
+}
+function axes(x,y){
+ if(x.lengthSq()<1e-8||y.lengthSq()<1e-8)return null;
+ y.normalize();x.addScaledVector(y,-x.dot(y));
+ if(x.lengthSq()<1e-8)return null;
+ x.normalize();const z=x.clone().cross(y).normalize();
+ return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z));
+}
+function applyBody(pivot,center,q,scale){
+ if(!pivot||!q||!Number.isFinite(scale)||scale<20||scale>30000){if(pivot)pivot.visible=false;return false;}
+ const root=pivot.children[0];
+ if(pivot.visible){
+   pivot.position.lerp(center,.45);pivot.quaternion.slerp(q,.45);
+   pivot.scale.lerp(new THREE.Vector3(scale,scale,scale),.45);
+ }else{
+   pivot.position.copy(center);pivot.quaternion.copy(q);pivot.scale.setScalar(scale);
+ }
+ root.position.set(options.offsetX??0,options.offsetY??0,options.offsetZ??0);
+ root.rotation.set(...['rotationX','rotationY','rotationZ'].map(k=>(options[k]||0)*Math.PI/180));
+ pivot.visible=true;return true;
+}
+function handPose(result,target,pivot){
+ const wanted=target.startsWith('left')?'left':'right';
+ const handed=result.handedness??result.handednesses??[];
+ const index=handed.findIndex(h=>(h[0]?.categoryName||h[0]?.displayName||'').toLowerCase()===wanted&&(h[0]?.score??1)>=.5);
+ const lm=result.landmarks?.[index],world=result.worldLandmarks?.[index];
+ if(!reliable(lm,[0,5,9,17])||!reliable(world,[0,5,9,17])){pivot.visible=false;return false;}
+ const x=vec(world,5).sub(vec(world,17));
+ // Keep the transverse axis consistent across anatomical left and right hands.
+ if(wanted==='left')x.negate();
+ let y=vec(world,9).sub(vec(world,0)),center=screenPoint(lm,0);
+ if(target.endsWith('Hand'))center.lerp(screenPoint(lm,9),.5);
+ if(target.endsWith('Finger')){
+   const a=target.endsWith('IndexFinger')?5:13,b=a+1;
+   if(!reliable(lm,[a,b])||!reliable(world,[a,b])){pivot.visible=false;return false;}
+   y=vec(world,b).sub(vec(world,a));center=screenPoint(lm,a).lerp(screenPoint(lm,b),.32);
+ }
+ if(target.endsWith('Wrist'))center.add(screenPoint(lm,0).sub(screenPoint(lm,9)).multiplyScalar(.12));
+ const sizes=[ratio(lm,world,0,9),ratio(lm,world,5,17)].filter(v=>v>0);
+ return applyBody(pivot,center,axes(x,y),sizes.reduce((a,b)=>a+b,0)/sizes.length);
+}
+function posePart(result,target,pivot){
+ const lm=result.landmarks?.[0],world=result.worldLandmarks?.[0];
+ const left=target.startsWith('left'),ankle=left?27:28,heel=left?29:30,toe=left?31:32;
+ let center,q,scale;
+ if(/Foot$|Ankle$/.test(target)){
+   if(!reliable(lm,[ankle,heel,toe])||!reliable(world,[ankle,heel,toe])){pivot.visible=false;return false;}
+   const z=vec(world,toe).sub(vec(world,heel)),y=vec(world,ankle).sub(vec(world,heel));
+   const x=y.clone().cross(z);
+   q=axes(x,y);
+   center=target.endsWith('Ankle')?screenPoint(lm,ankle):screenPoint(lm,heel).lerp(screenPoint(lm,toe),.48).lerp(screenPoint(lm,ankle),.18);
+   scale=ratio(lm,world,heel,toe)||ratio(lm,world,ankle,toe);
+ }else{
+   if(!reliable(lm,[11,12,23,24])||!reliable(world,[11,12,23,24])){pivot.visible=false;return false;}
+   const shoulder=vec(world,11).lerp(vec(world,12),.5),hip=vec(world,23).lerp(vec(world,24),.5);
+   q=axes(vec(world,12).sub(vec(world,11)),shoulder.sub(hip));
+   const screenShoulder=screenPoint(lm,11).lerp(screenPoint(lm,12),.5),screenHip=screenPoint(lm,23).lerp(screenPoint(lm,24),.5);
+   if(target==='neck')center=screenShoulder.clone().add(screenShoulder.clone().sub(screenHip).multiplyScalar(.12));
+   else if(target==='upperBody')center=screenShoulder.clone().lerp(screenHip,.4);
+   else if(target==='lowerBody')center=screenHip;
+   else if(target.endsWith('Ear')){
+     const i=left?7:8;
+     if(!reliable(lm,[i])){pivot.visible=false;return false;}
+     center=screenPoint(lm,i);
+     if(reliable(world,[7,8,0]))q=axes(vec(world,8).sub(vec(world,7)),vec(world,7).lerp(vec(world,8),.5).sub(vec(world,0)).add(new THREE.Vector3(0,.06,0)));
+   }
+   scale=ratio(lm,world,11,12)||ratio(lm,world,23,24);
+ }
+ return applyBody(pivot,center,q,scale);
+}
+function renderBody(result){
+ const target=options.target;let found=false;
+ if(isHandTarget(target))found=handPose(result??{},target,modelPivot);
+ else if(target==='bothFeet'){
+   const left=posePart(result??{},'leftFoot',modelPivot),right=posePart(result??{},'rightFoot',extraPivot);
+   found=left||right;
+ }else found=posePart(result??{},target,modelPivot);
+ renderer.render(scene,camera);
+ show(found?'Tracking '+target:'Keep '+target+' visible. Foot/body modes need enough of the body in frame.');
+}
 function loop(now){
  if(!running||disposed)return;
  try{
@@ -128,7 +219,8 @@ function loop(now){
      lastTime=video.currentTime;lastResult=detector.detectForVideo(video,now);
    }
    const lm=lastResult?.faceLandmarks?.[0];
-   if(mode==='face'){faceModel(lm,lastResult);show(lm?'Face tracked':'Looking for a face…');}
+   if(bodyMode){renderBody(lastResult);}
+   else if(mode==='face'){faceModel(lm,lastResult);show(lm?'Face tracked':'Looking for a face…');}
    else {drawImage(lm);if(tracked)show(lm?'':'Looking for a face…');}
  }catch(e){stop();fail(e);return;}
  frameId=requestAnimationFrame(loop);
@@ -177,10 +269,12 @@ async function setupModel(next){
  const normalization=new THREE.Group();normalization.add(mesh);normalization.scale.setScalar(scale);
  mesh.position.sub(new THREE.Vector3(center.x,mode==='floor'?bounds.min.y:center.y,center.z));
  modelRoot=new THREE.Group();modelRoot.add(normalization);modelPivot=new THREE.Group();modelPivot.add(modelRoot);scene.add(modelPivot);modelPivot.visible=false;
- if(mode==='face'){
+ if(bodyMode&&options.target==='bothFeet'){extraPivot=modelPivot.clone(true);scene.add(extraPivot);}
+ if(bodyMode)visual.style.transform=options.camera==='front'?'scaleX(-1)':'none';
+ if(mode==='face'||bodyMode){
    camera=new THREE.OrthographicCamera(-1,1,1,-1,.01,10000);camera.position.z=1000;
-   resize();startBtn.hidden=false;show('Model ready. Start the front camera.');
-   try{await start();}catch(e){fail(e);}
+   resize();startBtn.hidden=false;show(bodyMode?'Model ready. Start camera.':'Model ready. Start the front camera.');
+   if(!bodyMode)try{await start();}catch(e){fail(e);}
  }else{
    visual.style.transform='none';video.hidden=true;startBtn.hidden=true;
    camera=new THREE.PerspectiveCamera(65,1,.01,100);renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local');resize();
@@ -216,8 +310,8 @@ async function dispose(){
  if(xrSession)try{await xrSession.end();}catch(_){}
  if(renderer){renderer.setAnimationLoop(null);scene?.traverse(o=>{o.geometry?.dispose();const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms){if(!m)continue;for(const v of Object.values(m))if(v?.isTexture)v.dispose();m.dispose();}});renderer.dispose();renderer.forceContextLoss();}
 }
-startBtn.onclick=()=>start().catch(fail);xrBtn.onclick=()=>enterXR();closeBtn.hidden=mode==='preview';closeBtn.onclick=()=>{dispose().finally(()=>tell('close'));};
-if(mode==='floor'||mode==='face')startBtn.hidden=true;
+startBtn.onclick=()=>start().catch(fail);xrBtn.onclick=()=>enterXR();closeBtn.hidden=mode==='preview'||nativeBody;closeBtn.onclick=()=>{dispose().finally(()=>tell('close'));};
+if(mode==='floor'||mode==='face'||bodyMode)startBtn.hidden=true;
 addEventListener('pagehide',()=>{dispose();});
 addEventListener('message',event=>{
  if(event.source!==parent||event.origin!==location.origin)return;
@@ -241,6 +335,7 @@ addEventListener('message',event=>{
    }catch(e){fail(e);tell('result',{id:data.id,error:e.message||String(e)});}
  });
 });
+if(nativeBody){window.arBodyLoad=(data)=>setupModel(data).catch(fail);window.arBodyStop=()=>stop();window.arBodyDispose=()=>dispose();}
 resize();show(mode==='preview'?'Start camera':'Waiting for model…');tell('ready');
 </script>
 </body>
