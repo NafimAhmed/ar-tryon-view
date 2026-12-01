@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'package:flutter/foundation.dart';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -7,16 +7,24 @@ export 'ar_glb_placement.dart';
 
 /// Front-camera preview with a transparent PNG overlay.
 ///
-/// This is the first of the package's two supported features.
 /// The PNG can be changed or cleared at runtime through [ArTryOnController].
 class ArTryOnView extends StatefulWidget {
   const ArTryOnView({
     super.key,
     this.onCreated,
     this.creationParams,
+    this.unsupportedBuilder,
   });
 
   final void Function(ArTryOnController controller)? onCreated;
+
+  /// Optional fallback for unsupported platforms.
+  final WidgetBuilder? unsupportedBuilder;
+
+  /// Whether the native camera preview is available on this platform.
+  static bool get isSupported => !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
 
   /// Optional parameters forwarded to the native platform view.
   final Map<String, dynamic>? creationParams;
@@ -36,7 +44,7 @@ class _ArTryOnViewState extends State<ArTryOnView> {
   Widget build(BuildContext context) {
     final params = widget.creationParams ?? const <String, dynamic>{};
 
-    if (Platform.isAndroid) {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return AndroidView(
         viewType: _viewType,
         onPlatformViewCreated: _onPlatformViewCreated,
@@ -45,7 +53,7 @@ class _ArTryOnViewState extends State<ArTryOnView> {
       );
     }
 
-    if (Platform.isIOS) {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
       return UiKitView(
         viewType: _viewType,
         onPlatformViewCreated: _onPlatformViewCreated,
@@ -54,7 +62,8 @@ class _ArTryOnViewState extends State<ArTryOnView> {
       );
     }
 
-    return const SizedBox();
+    return widget.unsupportedBuilder?.call(context) ??
+        const Center(child: Text('AR camera preview is unavailable on this platform.', textDirection: TextDirection.ltr));
   }
 }
 
@@ -82,7 +91,7 @@ class ArTryOnController {
   /// Loads a Flutter PNG/JPG asset and shows it over the camera preview.
   Future<void> setEffectAsset(String assetPath) async {
     final data = await rootBundle.load(assetPath);
-    final bytes = data.buffer.asUint8List();
+    final bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
     await setEffectBytes(bytes);
   }
 
