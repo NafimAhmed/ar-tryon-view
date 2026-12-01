@@ -157,7 +157,7 @@ Future<Map<String, dynamic>?> pickWebModel() async {
   }
 }
 
-Future<void> openWebModel(Map<String, dynamic> options, {required bool face}) async {
+Future<void> openWebModel(Map<String, dynamic> options, {required bool face, bool body = false}) async {
   if (_active != null) throw StateError('Close the current AR screen first.');
   final frame = html.IFrameElement();
   final closeButton = html.ButtonElement()..text = 'Close AR';
@@ -183,7 +183,7 @@ Future<void> openWebModel(Map<String, dynamic> options, {required bool face}) as
       if (data?['type'] == 'ready') _send(frame, {'type': 'model', ...options});
       if (data?['type'] == 'close') close();
     });
-    _configure(frame, face ? 'face' : 'floor');
+    _configure(frame, body ? 'body' : face ? 'face' : 'floor');
     frame.style
       ..position = 'fixed'
       ..top = '0'
