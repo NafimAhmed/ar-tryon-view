@@ -4,14 +4,14 @@
 #
 Pod::Spec.new do |s|
   s.name             = 'ar_tryon_view'
-  s.version          = '0.0.1'
-  s.summary          = 'A new Flutter project.'
+  s.version          = '0.0.8'
+  s.summary          = 'Native camera overlays for Flutter.'
   s.description      = <<-DESC
-A new Flutter project.
+Native AVFoundation camera previews with image overlays for Flutter.
                        DESC
-  s.homepage         = 'http://example.com'
+  s.homepage         = 'https://github.com/NafimAhmed/ar-tryon-view'
   s.license          = { :file => '../LICENSE' }
-  s.author           = { 'Your Company' => 'email@example.com' }
+  s.author           = { 'Nafim Ahmed' => 'https://github.com/NafimAhmed' }
   s.source           = { :path => '.' }
   s.source_files = 'Classes/**/*'
   s.dependency 'Flutter'
