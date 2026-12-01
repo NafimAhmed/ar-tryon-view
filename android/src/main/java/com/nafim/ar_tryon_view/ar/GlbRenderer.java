@@ -106,6 +106,10 @@ public final class GlbRenderer {
     private final float[] mvp = new float[16];
 
     public void createOnGlThread(InputStream inputStream, float sizeMeters) {
+        createOnGlThread(inputStream, sizeMeters, false);
+    }
+
+    public void createOnGlThread(InputStream inputStream, float sizeMeters, boolean centerOnBounds) {
         ready = false;
         error = null;
 
@@ -121,7 +125,7 @@ public final class GlbRenderer {
             createMaterials();
             createMeshes();
             createInstances();
-            createNormalization(sizeMeters);
+            createNormalization(sizeMeters, centerOnBounds);
             ready = true;
 
             Log.i(
@@ -149,7 +153,13 @@ public final class GlbRenderer {
         if (!ready || anchor == null) return;
 
         anchor.getPose().toMatrix(anchorMatrix, 0);
-        Matrix.multiplyMM(temp, 0, anchorMatrix, 0, normalize, 0);
+        drawAtTransform(anchorMatrix, view, projection);
+    }
+
+    /** Render from any world-space pose, including an ARCore facial pose. */
+    public void drawAtTransform(float[] pose, float[] view, float[] projection) {
+        if (!ready) return;
+        Matrix.multiplyMM(temp, 0, pose, 0, normalize, 0);
 
         GLES20.glUseProgram(program);
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
@@ -692,7 +702,7 @@ public final class GlbRenderer {
         return m;
     }
 
-    private void createNormalization(float requestedSize) {
+    private void createNormalization(float requestedSize, boolean centerOnBounds) {
         float minX = Float.POSITIVE_INFINITY;
         float minY = Float.POSITIVE_INFINITY;
         float minZ = Float.POSITIVE_INFINITY;
@@ -731,14 +741,15 @@ public final class GlbRenderer {
         float dimension = Math.max(
                 maxX - minX,
                 Math.max(maxY - minY, maxZ - minZ));
-        float size = requestedSize > 0.05f ? requestedSize : 0.55f;
+        float size = centerOnBounds ? requestedSize : (requestedSize > 0.05f ? requestedSize : 0.55f);
         float scale = size / Math.max(dimension, 0.001f);
         float centerX = (minX + maxX) * 0.5f;
         float centerZ = (minZ + maxZ) * 0.5f;
 
         Matrix.setIdentityM(normalize, 0);
         Matrix.scaleM(normalize, 0, scale, scale, scale);
-        Matrix.translateM(normalize, 0, -centerX, -minY, -centerZ);
+        float originY = centerOnBounds ? (minY + maxY) * 0.5f : minY;
+        Matrix.translateM(normalize, 0, -centerX, -originY, -centerZ);
     }
 
     private FloatBuffer floatAccessor(int accessorIndex, int components) throws Exception {
