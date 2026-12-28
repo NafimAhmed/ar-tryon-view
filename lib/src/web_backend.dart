@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:js_interop';
+import 'dart:typed_data';
 import 'package:web/web.dart' as html;
 import 'package:flutter/widgets.dart';
 
@@ -11,12 +12,20 @@ final _previews = <_WebPreviewState>{};
 html.HTMLIFrameElement? _active;
 
 String _page(String mode, [bool trackFace = false]) {
-  final base = Uri.base.resolve(html.document.querySelector('base')?.getAttribute('href') ?? './');
-  return base.resolve('assets/packages/ar_tryon_view/web/ar.html')
-      .replace(queryParameters: {'mode': mode, 'track': '$trackFace'}).toString();
+  final base = Uri.base.resolve(
+    html.document.querySelector('base')?.getAttribute('href') ?? './',
+  );
+  return base
+      .resolve('assets/packages/ar_tryon_view/web/ar.html')
+      .replace(queryParameters: {'mode': mode, 'track': '$trackFace'})
+      .toString();
 }
 
-void _configure(html.HTMLIFrameElement frame, String mode, [bool track = false]) {
+void _configure(
+  html.HTMLIFrameElement frame,
+  String mode, [
+  bool track = false,
+]) {
   frame.setAttribute('allow', 'camera; xr-spatial-tracking; fullscreen');
   frame
     ..src = _page(mode, track)
@@ -28,18 +37,25 @@ void _configure(html.HTMLIFrameElement frame, String mode, [bool track = false])
 Map<String, dynamic>? _decode(html.MessageEvent event) {
   try {
     final data = jsonDecode((event.data as JSString).toDart);
-    return data is Map<String, dynamic> && data['arTryOn'] == true ? data : null;
+    return data is Map<String, dynamic> && data['arTryOn'] == true
+        ? data
+        : null;
   } catch (_) {
     return null;
   }
 }
 
 void _send(html.HTMLIFrameElement frame, Map<String, dynamic> message) {
-  frame.contentWindow?.postMessage(jsonEncode({'arTryOn': true, ...message}).toJS, html.window.location.origin);
+  frame.contentWindow?.postMessage(
+    jsonEncode({'arTryOn': true, ...message}).toJS,
+    html.window.location.origin.toJS,
+  );
 }
 
-Widget webPreview({required bool trackFace, required void Function(WebCommand) onCreated}) =>
-    _WebPreview(trackFace: trackFace, onCreated: onCreated);
+Widget webPreview({
+  required bool trackFace,
+  required void Function(WebCommand) onCreated,
+}) => _WebPreview(trackFace: trackFace, onCreated: onCreated);
 
 class _WebPreview extends StatefulWidget {
   const _WebPreview({required this.trackFace, required this.onCreated});
@@ -90,8 +106,14 @@ class _WebPreviewState extends State<_WebPreview> {
     final id = ++_id;
     final result = Completer<void>();
     _pending[id] = result;
-    _send(_frame!, {'type': 'command', 'id': id, 'method': method,
-      'argument': method == 'setEffectBytes' ? base64Encode(argument! as List<int>) : argument});
+    _send(_frame!, {
+      'type': 'command',
+      'id': id,
+      'method': method,
+      'argument': method == 'setEffectBytes'
+          ? base64Encode(argument! as List<int>)
+          : argument,
+    });
     try {
       await result.future.timeout(const Duration(seconds: 90));
     } finally {
@@ -121,7 +143,9 @@ class _WebPreviewState extends State<_WebPreview> {
     }
     _subscription?.cancel();
     for (final result in _pending.values) {
-      if (!result.isCompleted) result.completeError(StateError('Web preview disposed.'));
+      if (!result.isCompleted) {
+        result.completeError(StateError('Web preview disposed.'));
+      }
     }
     _pending.clear();
     super.dispose();
@@ -129,7 +153,9 @@ class _WebPreviewState extends State<_WebPreview> {
 }
 
 Future<Map<String, dynamic>?> pickWebModel() async {
-  final input = html.HTMLInputElement()..type = 'file'..accept = '.glb,model/gltf-binary';
+  final input = html.HTMLInputElement()
+    ..type = 'file'
+    ..accept = '.glb,model/gltf-binary';
   input.style.display = 'none';
   html.document.body!.appendChild(input);
   final result = Completer<Map<String, dynamic>?>();
@@ -140,16 +166,24 @@ Future<Map<String, dynamic>?> pickWebModel() async {
       return;
     }
     final file = files.item(0)!;
-    if (!file.name.toLowerCase().endsWith('.glb') || file.size > 50 * 1024 * 1024) {
-      result.completeError(const FormatException('Choose a GLB of at most 50 MiB.'));
+    if (!file.name.toLowerCase().endsWith('.glb') ||
+        file.size > 50 * 1024 * 1024) {
+      result.completeError(
+        const FormatException('Choose a GLB of at most 50 MiB.'),
+      );
       return;
     }
-    result.complete({'uri': html.URL.createObjectURL(file),
-      'name': file.name, 'sizeBytes': file.size});
+    result.complete({
+      'uri': html.URL.createObjectURL(file),
+      'name': file.name,
+      'sizeBytes': file.size,
+    });
   });
-  final cancel = const html.EventStreamProvider<html.Event>('cancel').forTarget(input).listen((_) {
-    if (!result.isCompleted) result.complete(null);
-  });
+  final cancel = const html.EventStreamProvider<html.Event>('cancel')
+      .forTarget(input)
+      .listen((_) {
+        if (!result.isCompleted) result.complete(null);
+      });
   try {
     input.click();
     return await result.future;
@@ -160,7 +194,11 @@ Future<Map<String, dynamic>?> pickWebModel() async {
   }
 }
 
-Future<void> openWebModel(Map<String, dynamic> options, {required bool face, bool body = false}) async {
+Future<void> openWebModel(
+  Map<String, dynamic> options, {
+  required bool face,
+  bool body = false,
+}) async {
   if (_active != null) throw StateError('Close the current AR screen first.');
   final frame = html.HTMLIFrameElement();
   final closeButton = html.HTMLButtonElement()..textContent = 'Close AR';
@@ -176,19 +214,34 @@ Future<void> openWebModel(Map<String, dynamic> options, {required bool face, boo
     if (uri.startsWith('blob:')) html.URL.revokeObjectURL(uri);
     if (_active == frame) _active = null;
   }
+
   try {
-    await Future.wait(_previews.map((preview) async {
-      try { await preview.command('stop', null).timeout(const Duration(seconds: 5)); } catch (_) {}
-    }));
+    await Future.wait(
+      _previews.map((preview) async {
+        try {
+          await preview
+              .command('stop', null)
+              .timeout(const Duration(seconds: 5));
+        } catch (_) {}
+      }),
+    );
     listener = html.window.onMessage.listen((event) {
-      if (event.origin != html.window.location.origin || event.source != frame.contentWindow) {
+      if (event.origin != html.window.location.origin ||
+          event.source != frame.contentWindow) {
         return;
       }
       final data = _decode(event);
       if (data?['type'] == 'ready') _send(frame, {'type': 'model', ...options});
       if (data?['type'] == 'close') close();
     });
-    _configure(frame, body ? 'body' : face ? 'face' : 'floor');
+    _configure(
+      frame,
+      body
+          ? 'body'
+          : face
+          ? 'face'
+          : 'floor',
+    );
     frame.style
       ..position = 'fixed'
       ..top = '0'
@@ -214,3 +267,6 @@ Future<void> openWebModel(Map<String, dynamic> options, {required bool face, boo
     rethrow;
   }
 }
+
+String blobUrl(Uint8List bytes) =>
+    html.URL.createObjectURL(html.Blob([bytes.toJS].toJS));

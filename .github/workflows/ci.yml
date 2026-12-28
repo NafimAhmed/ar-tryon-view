@@ -7,13 +7,13 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: flutter-${{ github.ref }}
+  group: validate-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   flutter:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -31,7 +31,7 @@ jobs:
         if: always()
         run: |
           dart format lib test example/lib example/test example/integration_test
-          git diff --exit-code -- '*.dart'
+          git diff --exit-code -- '*.dart' example/pubspec.lock
   builds:
     strategy:
       fail-fast: false
@@ -42,7 +42,7 @@ jobs:
           - {os: macos-latest, target: 'ios --simulator --debug'}
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
         if: runner.os == 'Linux'
         with:

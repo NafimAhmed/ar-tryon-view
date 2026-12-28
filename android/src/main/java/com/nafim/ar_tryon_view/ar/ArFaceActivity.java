@@ -47,7 +47,8 @@ public final class ArFaceActivity extends Activity implements GLSurfaceView.Rend
     private String modelUri;
     private String region;
     private float size;
-    private float offsetX, offsetY, offsetZ, rotationX, rotationY, rotationZ;
+    private volatile float fitScale = 1f;
+    private volatile float offsetX, offsetY, offsetZ, rotationX, rotationY, rotationZ;
     private boolean occlusion;
     private final float[] view = new float[16];
     private final float[] projection = new float[16];
@@ -94,7 +95,61 @@ public final class ArFaceActivity extends Activity implements GLSurfaceView.Rend
         FrameLayout.LayoutParams bottom = new FrameLayout.LayoutParams(-2, -2,
                 Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         bottom.bottomMargin = 40;
-        root.addView(close, bottom);
+        android.widget.LinearLayout controls = new android.widget.LinearLayout(this);
+        controls.setOrientation(android.widget.LinearLayout.VERTICAL);
+        controls.setBackgroundColor(Color.argb(175, 0, 0, 0));
+        android.widget.LinearLayout row = new android.widget.LinearLayout(this);
+        Button fit = new Button(this);
+        fit.setText("Fit model");
+        row.addView(fit);
+        row.addView(close);
+        android.widget.LinearLayout panel = new android.widget.LinearLayout(this);
+        panel.setOrientation(android.widget.LinearLayout.VERTICAL);
+        panel.setVisibility(android.view.View.GONE);
+        fit.setOnClickListener(v -> panel.setVisibility(panel.getVisibility() == android.view.View.GONE
+                ? android.view.View.VISIBLE : android.view.View.GONE));
+        String[] axes = {"Size", "X", "Y", "Z", "Pitch", "Yaw", "Roll"};
+        float[] initial = {1f, offsetX, offsetY, offsetZ, rotationX, rotationY, rotationZ};
+        android.widget.SeekBar[] bars = new android.widget.SeekBar[axes.length];
+        for (int i = 0; i < axes.length; ++i) {
+            final int index = i;
+            android.widget.LinearLayout line = new android.widget.LinearLayout(this);
+            TextView label = new TextView(this);
+            label.setTextColor(Color.WHITE);
+            label.setWidth((int) (112 * getResources().getDisplayMetrics().density));
+            line.addView(label);
+            android.widget.SeekBar bar = new android.widget.SeekBar(this);
+            bars[i] = bar;
+            bar.setMax(200);
+            bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+                public void onStartTrackingTouch(android.widget.SeekBar v) {}
+                public void onStopTrackingTouch(android.widget.SeekBar v) {}
+                public void onProgressChanged(android.widget.SeekBar v, int value, boolean user) {
+                    float delta = (value - 100) / 100f;
+                    float n = initial[index] + delta * (index == 0 ? .8f : index <= 3 ? .1f : 180f);
+                    switch (index) {
+                        case 0: fitScale = n; break;
+                        case 1: offsetX = n; break;
+                        case 2: offsetY = n; break;
+                        case 3: offsetZ = n; break;
+                        case 4: rotationX = n; break;
+                        case 5: rotationY = n; break;
+                        case 6: rotationZ = n; break;
+                    }
+                    label.setText(String.format(java.util.Locale.ROOT, "  %s %.3f", axes[index], index == 0 ? size * n : n));
+                }
+            });
+            bar.setProgress(100);
+            line.addView(bar, new android.widget.LinearLayout.LayoutParams(0, -2, 1));
+            panel.addView(line);
+        }
+        Button reset = new Button(this);
+        reset.setText("Reset");
+        reset.setOnClickListener(v -> { for (android.widget.SeekBar bar : bars) bar.setProgress(100); });
+        row.addView(reset);
+        controls.addView(panel);
+        controls.addView(row);
+        root.addView(controls, bottom);
         setContentView(root);
     }
 
@@ -247,6 +302,8 @@ public final class ArFaceActivity extends Activity implements GLSurfaceView.Rend
             Matrix.rotateM(poseMatrix, 0, rotationX, 1f, 0f, 0f);
             Matrix.rotateM(poseMatrix, 0, rotationY, 0f, 1f, 0f);
             Matrix.rotateM(poseMatrix, 0, rotationZ, 0f, 0f, 1f);
+            float scale = fitScale;
+            Matrix.scaleM(poseMatrix, 0, scale, scale, scale);
             model.drawAtTransform(poseMatrix, view, projection);
             showStatus("Face tracked ✓  Move your head to preview the 3D model.");
         } catch (Exception e) {

@@ -1,3 +1,10 @@
+## 0.0.11
+
+- Upgrade the Android toolchain and require Flutter 3.44 or later for built-in Kotlin.
+- Add experimental portrait Vision eyewear tracking and native ARKit USDZ placement on iOS 13+, with SwiftPM and CocoaPods support.
+- Migrate the browser bridge to JS interop and add opt-in native GLB caching.
+- Add sample models and interactive fitting controls.
+
 ## 0.0.10
 
 - Add experimental unified ArVirtualTryOn target API for wrists, hands, fingers, feet, ankles and rigid body accessories on Android and Web.

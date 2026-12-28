@@ -13,6 +13,8 @@ video,canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
 #controls{position:absolute;bottom:12px;left:12px;right:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 button{border:0;border-radius:8px;background:#1976d2;color:white;padding:12px;font:inherit;cursor:pointer}
 button:disabled{opacity:.5;cursor:default}button[hidden]{display:none}
+#fit{position:absolute;left:12px;bottom:72px;max-height:55vh;overflow:auto;background:#111e;border-radius:12px;padding:12px}
+#fit summary{cursor:pointer}#fit label{display:grid;grid-template-columns:92px 1fr;align-items:center;padding:4px}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
@@ -20,6 +22,7 @@ button:disabled{opacity:.5;cursor:default}button[hidden]{display:none}
 <div id="stage"><div id="visual"><video autoplay playsinline muted></video><canvas id="overlay"></canvas></div></div>
 <div id="status">Initializing AR preview…</div>
 <div id="controls"><button id="start">Start camera</button><button id="xr" hidden disabled>Enter Floor AR</button><button id="close" hidden>Close</button></div>
+<details hidden id="fit"><summary>Fit model</summary><form id="sliders"></form></details>
 <script type="module">
 const params=new URLSearchParams(location.search), mode=params.get('mode')||'preview';
 const bodyMode=mode==='body', nativeBody=bodyMode&&params.get('native')==='true';
@@ -27,7 +30,7 @@ const tracked=params.get('track')==='true'||mode==='face'||bodyMode;
 let extraPivot=null;
 const stage=document.querySelector('#stage'), visual=document.querySelector('#visual'), video=document.querySelector('video'), canvas=document.querySelector('#overlay'), ctx=canvas.getContext('2d'), status=document.querySelector('#status'), startBtn=document.querySelector('#start'), xrBtn=document.querySelector('#xr'), closeBtn=document.querySelector('#close');
 let stream, detector, detectorPromise, image, frameId=0, generation=0, running=false, disposed=false, lastTime=-1, lastResult, startPromise, options, renderer, scene, camera, modelRoot, modelPivot, THREE, GLTFLoader, xrSession, hitSource, reticle, placed=false, modelAbort;
-let messageChain=Promise.resolve();
+let messageChain=Promise.resolve(),lastInference=-Infinity;
 function tell(type,extra={}) { parent.postMessage(JSON.stringify({arTryOn:true,type,...extra}),location.origin); }
 function show(text) {status.textContent=text;status.hidden=!text;}
 function fail(error){show(error?.message||String(error));}
@@ -215,7 +218,8 @@ function renderBody(result){
 function loop(now){
  if(!running||disposed)return;
  try{
-   if(tracked&&detector&&video.readyState>=2&&video.currentTime!==lastTime){
+   if(tracked&&detector&&video.readyState>=2&&video.currentTime!==lastTime&&now-lastInference>=33){
+     lastInference=now;
      lastTime=video.currentTime;lastResult=detector.detectForVideo(video,now);
    }
    const lm=lastResult?.faceLandmarks?.[0];
@@ -248,6 +252,27 @@ async function loadBytes(url){
    return bytes.buffer;
  }finally{clearTimeout(timer);modelAbort=null;}
 }
+function fitControls(){
+ const panel=document.querySelector('#fit'), form=document.querySelector('#sliders');
+ const base={...options};
+ panel.hidden=false;
+ for(const key of ['modelSizeM','offsetX','offsetY','offsetZ','rotationX','rotationY','rotationZ']){
+   const start=base[key]??0;
+   const size=key==='modelSizeM', range=size?start*.8:key.startsWith('offset')?.1:180;
+   const label=document.createElement('label'), text=document.createElement('span'), slider=document.createElement('input');
+   slider.type='range';slider.min=-100;slider.max=100;slider.defaultValue='0';
+   slider.oninput=()=>{
+     const value=start+Number(slider.value)*range/100;
+     options[key]=value;
+     text.textContent=(size?'Size':key)+' '+value.toFixed(3);
+     if(size)for(const pivot of [modelPivot,extraPivot])pivot?.children[0].scale.setScalar(value/start);
+   };
+   slider.oninput();label.append(text,slider);form.append(label);
+ }
+ const reset=document.createElement('button');reset.type='button';reset.textContent='Reset';
+ reset.onclick=()=>{form.reset();for(const s of form.querySelectorAll('input'))s.oninput();};
+ form.append(reset);
+}
 async function setupModel(next){
  options=next;show('Loading 3D GLB model…');
  if(disposed)return;
@@ -272,6 +297,7 @@ async function setupModel(next){
  if(bodyMode&&options.target==='bothFeet'){extraPivot=modelPivot.clone(true);scene.add(extraPivot);}
  if(bodyMode)visual.style.transform=options.camera==='front'?'scaleX(-1)':'none';
  if(mode==='face'||bodyMode){
+   fitControls();
    camera=new THREE.OrthographicCamera(-1,1,1,-1,.01,10000);camera.position.z=1000;
    resize();startBtn.hidden=false;show(bodyMode?'Model ready. Start camera.':'Model ready. Start the front camera.');
    if(!bodyMode)try{await start();}catch(e){fail(e);}

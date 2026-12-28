@@ -3,10 +3,11 @@ import 'package:flutter/services.dart';
 
 import 'ar_glb_placement.dart';
 import 'src/remote_model_stub.dart'
-    if (dart.library.io) 'src/remote_model_io.dart' as remote;
+    if (dart.library.io) 'src/remote_model_io.dart'
+    as remote;
 import 'src/web_backend_stub.dart'
-    if (dart.library.js_interop) 'src/web_backend.dart' as browser;
-
+    if (dart.library.js_interop) 'src/web_backend.dart'
+    as browser;
 
 /// ARCore facial poses, expressed in face-local coordinates.
 enum ArFaceRegion { faceCenter, noseTip, foreheadLeft, foreheadRight }
@@ -50,9 +51,20 @@ class ArFacePlacement {
       throw ArgumentError.value(modelUri, 'modelUri', 'Must not be empty');
     }
     if (!modelSizeM.isFinite || modelSizeM <= 0) {
-      throw ArgumentError.value(modelSizeM, 'modelSizeM', 'Must be positive and finite');
+      throw ArgumentError.value(
+        modelSizeM,
+        'modelSizeM',
+        'Must be positive and finite',
+      );
     }
-    final transforms = [offsetX, offsetY, offsetZ, rotationX, rotationY, rotationZ];
+    final transforms = [
+      offsetX,
+      offsetY,
+      offsetZ,
+      rotationX,
+      rotationY,
+      rotationZ,
+    ];
     if (transforms.any((value) => !value.isFinite)) {
       throw ArgumentError('Face model offsets and rotations must be finite.');
     }
@@ -69,7 +81,9 @@ class ArFacePlacement {
       'occlusion': occlusion,
     };
     if (kIsWeb) {
-      if (occlusion) throw UnsupportedError('Web facial mesh occlusion is not implemented.');
+      if (occlusion) {
+        throw UnsupportedError('Web facial mesh occlusion is not implemented.');
+      }
       await browser.openWebModel(options, face: true);
     } else {
       await _channel.invokeMethod<void>('openFaceAr', options);
@@ -89,18 +103,38 @@ class ArFacePlacement {
     double rotationZ = 0,
     bool occlusion = false,
   }) async {
-    if (!isSupported) throw UnsupportedError('Face AR supports Android and Web.');
-    validateModelUrl(url);
-    if (!modelSizeM.isFinite || modelSizeM <= 0 ||
-        [offsetX, offsetY, offsetZ, rotationX, rotationY, rotationZ].any((v) => !v.isFinite)) {
-      throw ArgumentError('Model size must be positive and all transforms finite.');
+    if (!isSupported) {
+      throw UnsupportedError('Face AR supports Android and Web.');
     }
-    if (kIsWeb && occlusion) throw UnsupportedError('Web face occlusion is not implemented.');
+    validateModelUrl(url);
+    if (!modelSizeM.isFinite ||
+        modelSizeM <= 0 ||
+        [
+          offsetX,
+          offsetY,
+          offsetZ,
+          rotationX,
+          rotationY,
+          rotationZ,
+        ].any((v) => !v.isFinite)) {
+      throw ArgumentError(
+        'Model size must be positive and all transforms finite.',
+      );
+    }
+    if (kIsWeb && occlusion) {
+      throw UnsupportedError('Web face occlusion is not implemented.');
+    }
     final uri = kIsWeb ? url : await remote.downloadModel(url);
     await open(
-      modelUri: uri, region: region, modelSizeM: modelSizeM,
-      offsetX: offsetX, offsetY: offsetY, offsetZ: offsetZ,
-      rotationX: rotationX, rotationY: rotationY, rotationZ: rotationZ,
+      modelUri: uri,
+      region: region,
+      modelSizeM: modelSizeM,
+      offsetX: offsetX,
+      offsetY: offsetY,
+      offsetZ: offsetZ,
+      rotationX: rotationX,
+      rotationY: rotationY,
+      rotationZ: rotationZ,
       occlusion: occlusion,
     );
   }
