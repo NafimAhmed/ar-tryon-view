@@ -10,7 +10,7 @@ Upgrade requirements include Flutter 3.44+, Android API 24+ and iOS 13+. Android
 
 - Review the [device checklist](testing.md). Record actual results and a camera clip before making accuracy or speed claims.
 - Run `flutter pub get`, `flutter analyze`, `flutter test` and `dart pub publish --dry-run` from the project root. Run the example tests separately. Check all three CI builds.
-- Remove candidate-specific branch instructions from README when releasing. Verify that the standard Apache license is recognized by pub.dev after publication. Keep the copyright in NOTICE.
+- Remove candidate-specific installation instructions from README when releasing. Verify that the standard Apache license is recognized by pub.dev after publication. Keep the copyright in NOTICE.
 - Confirm publisher ownership in the pub.dev account. Use a verified publisher only after its domain has been verified by its owner.
 - After approval, tag the reviewed commit, publish from a clean tree and add the release notes above to GitHub Releases.
 - To host the demo after merge, select GitHub Actions in Settings → Pages and run **Publish web example** from master. Check camera behavior on the hosted HTTPS page before sharing it.

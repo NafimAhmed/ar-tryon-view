@@ -2,7 +2,7 @@
 
 Preview glasses on a face, fit a watch to a wrist, or put a stool on the floor. Run the Flutter example with the included models. No account or API key is required.
 
-![Rotating previews of the bundled eyewear, wristwatch and stool models](docs/models.gif)
+![Rotating previews of the bundled eyewear, wristwatch and stool models](doc/models.gif)
 
 *Rendered from the sample GLBs. This shows the assets, not camera tracking.*
 
@@ -10,12 +10,11 @@ Preview glasses on a face, fit a watch to a wrist, or put a stool on the floor. 
 
 ## Try the example
 
-This branch contains the **0.0.11 release candidate**. Run it from a checkout to try the new APIs before publication.
+This checkout contains the **0.0.11 release candidate**. Run it from a checkout to try the new APIs before publication.
 
 ```sh
 git clone https://github.com/NafimAhmed/ar-tryon-view.git
 cd ar-tryon-view
-git checkout improve/try-on-release  # only while the PR is pending
 cd example
 flutter pub get
 flutter run
@@ -43,7 +42,7 @@ dependencies:
   ar_tryon_view:
     git:
       url: https://github.com/NafimAhmed/ar-tryon-view.git
-      ref: improve/try-on-release
+      ref: master
 ```
 
 The candidate requires Flutter 3.44+ and Dart 3.8.1 or newer in the 3.x series. Use current stable Flutter for the example.
@@ -104,7 +103,7 @@ if (await ArIosPlacement.available()) {
 }
 ```
 
-The iOS call completes on close. Android and web calls return at launch. iOS uses local USDZ files and has no GLB decoder. Test on a physical device. [See model preparation and alignment](docs/guide.md).
+The iOS call completes on close. Android and web calls return at launch. iOS uses local USDZ files and has no GLB decoder. Test on a physical device. [See model preparation and alignment](doc/guide.md).
 
 ## Cache a remote GLB
 
@@ -123,4 +122,4 @@ The opt-in native cache reuses files for 24 hours by default. Override `maxAge` 
 
 Check camera denial, model alignment, frame rate and interruptions on your target devices. The plugin processes camera frames locally. Browser and WebView modes fetch external runtime assets. Avoid including face images or private model URLs in issue reports.
 
-[Device test plan](docs/testing.md) · [Contributing and release checks](docs/release.md) · [Apache 2.0](LICENSE) · [Nafim Ahmed](https://github.com/NafimAhmed)
+[Device test plan](doc/testing.md) · [Contributing and release checks](doc/release.md) · [Apache 2.0](LICENSE) · [Nafim Ahmed](https://github.com/NafimAhmed)

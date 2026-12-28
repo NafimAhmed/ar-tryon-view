@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: try-on-${{ github.ref }}
+  group: try-on-${{ github.event.pull_request.head.sha || github.sha }}
   cancel-in-progress: true
 jobs:
   flutter:
@@ -27,6 +27,8 @@ jobs:
         if: always()
       - run: dart pub publish --dry-run
         if: always()
+      - name: Check bundled model generation
+        run: python3 tool/models.py && git diff --exit-code -- example/assets
       - name: Verify Dart formatting
         if: always()
         run: |
@@ -72,3 +74,13 @@ jobs:
           path: example/build/web
           if-no-files-found: error
           retention-days: 14
+  camera:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: npm install --no-save --ignore-scripts playwright-core@1.56.1
+        working-directory: .github/scripts
+      - run: node .github/scripts/camera.cjs
