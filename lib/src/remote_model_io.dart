@@ -56,7 +56,8 @@ Future<String> downloadModel(String url) async {
   }
 }
 
-Directory get _cache => Directory('${Directory.systemTemp.path}/ar_tryon_cache');
+Directory get _cache =>
+    Directory('${Directory.systemTemp.path}/ar_tryon_cache');
 
 final _downloads = <String, Future<String>>{};
 

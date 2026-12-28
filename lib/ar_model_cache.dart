@@ -3,9 +3,11 @@ import 'package:flutter/services.dart';
 
 import 'ar_glb_placement.dart';
 import 'src/remote_model_stub.dart'
-    if (dart.library.io) 'src/remote_model_io.dart' as storage;
+    if (dart.library.io) 'src/remote_model_io.dart'
+    as storage;
 import 'src/web_backend_stub.dart'
-    if (dart.library.js_interop) 'src/web_backend.dart' as browser;
+    if (dart.library.js_interop) 'src/web_backend.dart'
+    as browser;
 
 /// Model URIs for use with ArVirtualTryOn.open and the GLB placement APIs.
 class ArModelCache {
@@ -14,7 +16,10 @@ class ArModelCache {
   /// Resolves an asset into a file URI or a single-use browser blob URL.
   static Future<String> asset(String key) async {
     final data = await rootBundle.load(key);
-    final bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+    final bytes = data.buffer.asUint8List(
+      data.offsetInBytes,
+      data.lengthInBytes,
+    );
     if (kIsWeb) return browser.blobUrl(bytes);
     return storage.storeAsset(
       bytes,

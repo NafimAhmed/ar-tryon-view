@@ -1,5 +1,5 @@
 name: ar_tryon_view
-description: Flutter AR try-on for face, hands, wrists, fingers and feet, with Android and Web GLB placement and remote model loading.
+description: Flutter virtual try-on for glasses and watches, GLB placement on Android and web, and ARKit USDZ previews on iOS.
 version: 0.0.11
 homepage: https://github.com/NafimAhmed/ar-tryon-view
 repository: https://github.com/NafimAhmed/ar-tryon-view

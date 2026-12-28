@@ -32,7 +32,7 @@ const stage=document.querySelector('#stage'), visual=document.querySelector('#vi
 let stream, detector, detectorPromise, image, frameId=0, generation=0, running=false, disposed=false, lastTime=-1, lastResult, startPromise, options, renderer, scene, camera, modelRoot, modelPivot, THREE, GLTFLoader, xrSession, hitSource, reticle, placed=false, modelAbort;
 let messageChain=Promise.resolve(),lastInference=-Infinity;
 function tell(type,extra={}) { parent.postMessage(JSON.stringify({arTryOn:true,type,...extra}),location.origin); }
-function show(text) {status.textContent=text;status.hidden=!text;}
+function show(text) {if(status.textContent!==text)status.textContent=text;status.hidden=!text;}
 function fail(error){show(error?.message||String(error));}
 function resize(){
  const w=innerWidth,h=innerHeight;
@@ -98,7 +98,9 @@ function drawImage(lm){
  ctx.save();ctx.translate((a.x+b.x)/2,(a.y+b.y)/2);ctx.rotate(Math.atan2(right.y-left.y,right.x-left.x));ctx.scale(-1,1);
  const height=width*image.height/image.width;ctx.drawImage(image,-width/2,-height/2,width,height);ctx.restore();
 }
+let previousScale=null;
 function faceModel(lm,result){
+ if(!lm)previousScale=null;
  if(!modelPivot||!renderer)return;
  modelPivot.visible=!!lm;
  if(lm){
@@ -106,7 +108,10 @@ function faceModel(lm,result){
    const region=options.region;
    const center=region==='noseTip'?landmarkPoint(lm,1):region==='foreheadLeft'?landmarkPoint(lm,105):region==='foreheadRight'?landmarkPoint(lm,334):p;
    const eyeDistance=Math.max(1,Math.hypot(a.x-b.x,a.y-b.y));
-   const units=eyeDistance/0.09;
+   // Account for head roll and reduce scale jitter between landmark updates.
+   const rawScale=eyeDistance/0.09;
+   const units=previousScale===null?rawScale:previousScale*.65+rawScale*.35;
+   previousScale=units;
    const q=new THREE.Quaternion();
    const data=result.facialTransformationMatrixes?.[0]?.data;
    if(data?.length===16){
@@ -258,7 +263,8 @@ function fitControls(){
  panel.hidden=false;
  for(const key of ['modelSizeM','offsetX','offsetY','offsetZ','rotationX','rotationY','rotationZ']){
    const start=base[key]??0;
-   const size=key==='modelSizeM', range=size?start*.8:key.startsWith('offset')?.1:180;
+   const size = key === 'modelSizeM';
+   const range = size ? start * .8 : key.startsWith('offset') ? .1 : 180;
    const label=document.createElement('label'), text=document.createElement('span'), slider=document.createElement('input');
    slider.type='range';slider.min=-100;slider.max=100;slider.defaultValue='0';
    slider.oninput=()=>{

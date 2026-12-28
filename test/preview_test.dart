@@ -6,7 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('ar_tryon_view/ios');
-  final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
   tearDown(() {
     debugDefaultTargetPlatformOverride = null;
@@ -24,15 +25,33 @@ void main() {
     expect(calls.map((c) => c.method), ['available', 'open']);
     expect(calls.last.arguments['size'], 0.15);
     expect(calls.last.arguments['face'], isTrue);
-    await expectLater(ArIosPlacement.open(path: '/tmp/test.glb'), throwsArgumentError);
+    await expectLater(
+      ArIosPlacement.open(path: '/tmp/test.glb'),
+      throwsArgumentError,
+    );
     expect(calls, hasLength(2));
   });
 
-  test('unsupported ARKit and invalid cache requests fail before I/O', () async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    expect(await ArIosPlacement.available(), isFalse);
-    await expectLater(ArIosPlacement.open(path: '/tmp/a.usdz'), throwsUnsupportedError);
-    await expectLater(ArModelCache.resolve('http://example.com/a.glb'), throwsArgumentError);
-    await expectLater(ArModelCache.resolve('https://example.com/a.glb', maxAge: Duration.zero), throwsArgumentError);
-  });
+  test(
+    'unsupported ARKit and invalid cache requests fail before I/O',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      expect(await ArIosPlacement.available(), isFalse);
+      await expectLater(
+        ArIosPlacement.open(path: '/tmp/a.usdz'),
+        throwsUnsupportedError,
+      );
+      await expectLater(
+        ArModelCache.resolve('http://example.com/a.glb'),
+        throwsArgumentError,
+      );
+      await expectLater(
+        ArModelCache.resolve(
+          'https://example.com/a.glb',
+          maxAge: Duration.zero,
+        ),
+        throwsArgumentError,
+      );
+    },
+  );
 }

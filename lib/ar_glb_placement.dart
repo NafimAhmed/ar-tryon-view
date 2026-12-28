@@ -46,6 +46,13 @@ class ArGlbPlacement {
   static bool get isSupported =>
       kIsWeb || defaultTargetPlatform == TargetPlatform.android;
 
+  /// ARCore service status on Android. Returns null elsewhere.
+  /// SUPPORTED_INSTALLED does not guarantee a front-facing AR configuration.
+  static Future<String?> arCoreAvailability() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return null;
+    return _channel.invokeMethod<String>('arCoreAvailability');
+  }
+
   static void _ensureSupported() {
     if (!isSupported) {
       throw UnsupportedError(

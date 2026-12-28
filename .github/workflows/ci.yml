@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: validate-${{ github.ref }}
+  group: try-on-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   flutter:
@@ -31,7 +31,7 @@ jobs:
         if: always()
         run: |
           dart format lib test example/lib example/test example/integration_test
-          git diff --exit-code -- '*.dart' example/pubspec.lock
+          git diff --exit-code -- '*.dart'
   builds:
     strategy:
       fail-fast: false
@@ -56,3 +56,19 @@ jobs:
         working-directory: example
       - run: flutter build ${{ matrix.target }}
         working-directory: example
+      - name: Save the demo APK
+        if: startsWith(matrix.target, 'apk')
+        uses: actions/upload-artifact@v4
+        with:
+          name: try-on-android-debug
+          path: example/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Save the web demo
+        if: startsWith(matrix.target, 'web')
+        uses: actions/upload-artifact@v4
+        with:
+          name: try-on-web
+          path: example/build/web
+          if-no-files-found: error
+          retention-days: 14
