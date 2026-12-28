@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'src/web_backend_stub.dart'
-    if (dart.library.html) 'src/web_backend.dart' as browser;
+    if (dart.library.js_interop) 'src/web_backend.dart' as browser;
 
 export 'ar_glb_placement.dart';
 export 'ar_face_placement.dart';

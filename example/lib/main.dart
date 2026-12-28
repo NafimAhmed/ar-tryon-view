@@ -1,5 +1,5 @@
 import 'package:ar_tryon_view/ar_tryon_view.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -41,7 +41,7 @@ class _DemoScreenState extends State<DemoScreen> {
     _starting = true;
 
     try {
-      if (!kIsWeb) {
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
         final status = await Permission.camera.request();
         if (!status.isGranted) {
           if (!mounted) return;
@@ -164,9 +164,11 @@ class _DemoScreenState extends State<DemoScreen> {
         await ArVirtualTryOn.pickAndOpen(target: target, camera: camera);
       }
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Body AR: $error')),
-      );
+        );
+      }
     } finally {
       if (mounted) setState(() => _bodyBusy = false);
     }

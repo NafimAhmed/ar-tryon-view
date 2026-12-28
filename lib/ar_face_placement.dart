@@ -5,7 +5,7 @@ import 'ar_glb_placement.dart';
 import 'src/remote_model_stub.dart'
     if (dart.library.io) 'src/remote_model_io.dart' as remote;
 import 'src/web_backend_stub.dart'
-    if (dart.library.html) 'src/web_backend.dart' as browser;
+    if (dart.library.js_interop) 'src/web_backend.dart' as browser;
 
 
 /// ARCore facial poses, expressed in face-local coordinates.
