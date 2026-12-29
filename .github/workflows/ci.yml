@@ -6,41 +6,81 @@ on:
     branches: [master]
 permissions:
   contents: read
+concurrency:
+  group: try-on-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: true
 jobs:
   flutter:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-      - run: flutter pub get
+          cache: true
+      - run: flutter pub get && (cd example && flutter pub get)
       - run: flutter analyze
       - run: flutter test
+        if: always()
+      - run: flutter test
+        working-directory: example
+        if: always()
       - run: dart pub publish --dry-run
-  android:
-    runs-on: ubuntu-latest
+        if: always()
+      - name: Check bundled model generation
+        run: python3 tool/models.py && git diff --exit-code -- example/assets
+      - name: Verify Dart formatting
+        if: always()
+        run: |
+          dart format lib test example/lib example/test example/integration_test
+          git diff --exit-code -- '*.dart'
+  builds:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-latest, target: 'apk --debug'}
+          - {os: ubuntu-latest, target: 'web --wasm'}
+          - {os: macos-latest, target: 'ios --simulator --debug'}
+    runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        if: runner.os == 'Linux'
         with:
           distribution: temurin
           java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
       - run: flutter pub get
         working-directory: example
-      - run: flutter build apk --debug
+      - run: flutter build ${{ matrix.target }}
         working-directory: example
-  web:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
+      - name: Save the demo APK
+        if: startsWith(matrix.target, 'apk')
+        uses: actions/upload-artifact@v4
         with:
-          channel: stable
-      - run: flutter pub get
-        working-directory: example
-      - run: flutter build web
-        working-directory: example
+          name: try-on-android-debug
+          path: example/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Save the web demo
+        if: startsWith(matrix.target, 'web')
+        uses: actions/upload-artifact@v4
+        with:
+          name: try-on-web
+          path: example/build/web
+          if-no-files-found: error
+          retention-days: 14
+  camera:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: npm install --no-save --ignore-scripts playwright-core@1.56.1
+        working-directory: .github/scripts
+      - run: node .github/scripts/camera.cjs

@@ -2,9 +2,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'src/remote_model_stub.dart'
-    if (dart.library.io) 'src/remote_model_io.dart' as remote;
+    if (dart.library.io) 'src/remote_model_io.dart'
+    as remote;
 import 'src/web_backend_stub.dart'
-    if (dart.library.html) 'src/web_backend.dart' as browser;
+    if (dart.library.js_interop) 'src/web_backend.dart'
+    as browser;
 
 /// Metadata for a user-selected GLB file.
 class ArGlbFile {
@@ -44,6 +46,13 @@ class ArGlbPlacement {
   static bool get isSupported =>
       kIsWeb || defaultTargetPlatform == TargetPlatform.android;
 
+  /// ARCore service status on Android. Returns null elsewhere.
+  /// SUPPORTED_INSTALLED does not guarantee a front-facing AR configuration.
+  static Future<String?> arCoreAvailability() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return null;
+    return _channel.invokeMethod<String>('arCoreAvailability');
+  }
+
   static void _ensureSupported() {
     if (!isSupported) {
       throw UnsupportedError(
@@ -78,7 +87,9 @@ class ArGlbPlacement {
     }
     if (!modelSizeM.isFinite || modelSizeM <= 0) {
       throw ArgumentError.value(
-        modelSizeM, 'modelSizeM', 'Must be positive and finite',
+        modelSizeM,
+        'modelSizeM',
+        'Must be positive and finite',
       );
     }
 
@@ -111,16 +122,11 @@ class ArGlbPlacement {
   /// Picks a GLB and immediately opens it in AR.
   ///
   /// Returns the selected file, or null when the picker is cancelled.
-  static Future<ArGlbFile?> pickAndOpen({
-    double modelSizeM = 0.55,
-  }) async {
+  static Future<ArGlbFile?> pickAndOpen({double modelSizeM = 0.55}) async {
     final file = await pickGlb();
     if (file == null) return null;
 
-    await open(
-      modelUri: file.uri,
-      modelSizeM: modelSizeM,
-    );
+    await open(modelUri: file.uri, modelSizeM: modelSizeM);
     return file;
   }
 }
@@ -128,7 +134,10 @@ class ArGlbPlacement {
 /// Validates the URL before any platform-specific network request.
 void validateModelUrl(String url) {
   final uri = Uri.tryParse(url);
-  if (uri == null || uri.scheme != 'https' || uri.host.isEmpty || uri.userInfo.isNotEmpty) {
+  if (uri == null ||
+      uri.scheme != 'https' ||
+      uri.host.isEmpty ||
+      uri.userInfo.isNotEmpty) {
     throw ArgumentError('Use an HTTPS GLB URL without embedded credentials.');
   }
 }

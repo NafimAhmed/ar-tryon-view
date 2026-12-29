@@ -4,17 +4,36 @@ import 'package:flutter/services.dart';
 import 'ar_face_placement.dart';
 import 'ar_glb_placement.dart';
 import 'src/remote_model_stub.dart'
-    if (dart.library.io) 'src/remote_model_io.dart' as remote;
+    if (dart.library.io) 'src/remote_model_io.dart'
+    as remote;
 import 'src/web_backend_stub.dart'
-    if (dart.library.html) 'src/web_backend.dart' as browser;
+    if (dart.library.js_interop) 'src/web_backend.dart'
+    as browser;
 
 /// Anatomical left/right targets refer to the person being tracked.
 enum ArTarget {
-  face, nose, leftEar, rightEar,
-  leftHand, rightHand, leftWrist, rightWrist,
-  leftRingFinger, rightRingFinger, leftIndexFinger, rightIndexFinger,
-  leftFoot, rightFoot, bothFeet, leftAnkle, rightAnkle,
-  neck, upperBody, lowerBody, floor, wall,
+  face,
+  nose,
+  leftEar,
+  rightEar,
+  leftHand,
+  rightHand,
+  leftWrist,
+  rightWrist,
+  leftRingFinger,
+  rightRingFinger,
+  leftIndexFinger,
+  rightIndexFinger,
+  leftFoot,
+  rightFoot,
+  bothFeet,
+  leftAnkle,
+  rightAnkle,
+  neck,
+  upperBody,
+  lowerBody,
+  floor,
+  wall,
 }
 
 /// Selects the camera for experimental body-part tracking.
@@ -29,8 +48,8 @@ class ArVirtualTryOn {
 
   static const _channel = MethodChannel('ar_tryon_view/ar');
 
-  static bool get isSupported => kIsWeb ||
-      defaultTargetPlatform == TargetPlatform.android;
+  static bool get isSupported =>
+      kIsWeb || defaultTargetPlatform == TargetPlatform.android;
 
   /// Platform-level availability, not a hardware or model readiness check.
   static bool supportsTarget(ArTarget target) =>
@@ -40,8 +59,10 @@ class ArVirtualTryOn {
   static double defaultSize(ArTarget target) => switch (target) {
     ArTarget.face => 0.15,
     ArTarget.nose || ArTarget.leftEar || ArTarget.rightEar => 0.015,
-    ArTarget.leftRingFinger || ArTarget.rightRingFinger ||
-    ArTarget.leftIndexFinger || ArTarget.rightIndexFinger => 0.022,
+    ArTarget.leftRingFinger ||
+    ArTarget.rightRingFinger ||
+    ArTarget.leftIndexFinger ||
+    ArTarget.rightIndexFinger => 0.022,
     ArTarget.leftWrist || ArTarget.rightWrist => 0.055,
     ArTarget.leftHand || ArTarget.rightHand => 0.18,
     ArTarget.leftFoot || ArTarget.rightFoot || ArTarget.bothFeet => 0.26,
@@ -53,7 +74,9 @@ class ArVirtualTryOn {
 
   static void _validate(ArTarget target, double size, List<double> transforms) {
     if (!supportsTarget(target)) {
-      throw UnsupportedError('This try-on target is not available: ${target.name}');
+      throw UnsupportedError(
+        'This try-on target is not available: ${target.name}',
+      );
     }
     if (!size.isFinite || size <= 0 || transforms.any((v) => !v.isFinite)) {
       throw ArgumentError('Size must be positive and transforms finite.');
@@ -85,10 +108,17 @@ class ArVirtualTryOn {
     if (modelUri.trim().isEmpty) throw ArgumentError('Model URI is required.');
     if (target == ArTarget.face || target == ArTarget.nose) {
       await ArFacePlacement.open(
-        modelUri: modelUri, modelSizeM: size,
-        region: target == ArTarget.face ? ArFaceRegion.faceCenter : ArFaceRegion.noseTip,
-        offsetX: offsetX, offsetY: y, offsetZ: z,
-        rotationX: rotationX, rotationY: rotationY, rotationZ: rotationZ,
+        modelUri: modelUri,
+        modelSizeM: size,
+        region: target == ArTarget.face
+            ? ArFaceRegion.faceCenter
+            : ArFaceRegion.noseTip,
+        offsetX: offsetX,
+        offsetY: y,
+        offsetZ: z,
+        rotationX: rotationX,
+        rotationY: rotationY,
+        rotationZ: rotationZ,
       );
       return;
     }
@@ -97,9 +127,15 @@ class ArVirtualTryOn {
       return;
     }
     final options = <String, dynamic>{
-      'modelUri': modelUri, 'target': target.name, 'modelSizeM': size,
-      'offsetX': offsetX, 'offsetY': y, 'offsetZ': z,
-      'rotationX': rotationX, 'rotationY': rotationY, 'rotationZ': rotationZ,
+      'modelUri': modelUri,
+      'target': target.name,
+      'modelSizeM': size,
+      'offsetX': offsetX,
+      'offsetY': y,
+      'offsetZ': z,
+      'rotationX': rotationX,
+      'rotationY': rotationY,
+      'rotationZ': rotationZ,
       'camera': camera.name,
     };
     if (kIsWeb) {
@@ -121,13 +157,28 @@ class ArVirtualTryOn {
     double rotationZ = 0,
     ArTryOnCamera camera = ArTryOnCamera.rear,
   }) async {
-    _validate(target, modelSizeM ?? defaultSize(target),
-        [offsetX, offsetY ?? 0, offsetZ ?? 0, rotationX, rotationY, rotationZ]);
+    _validate(target, modelSizeM ?? defaultSize(target), [
+      offsetX,
+      offsetY ?? 0,
+      offsetZ ?? 0,
+      rotationX,
+      rotationY,
+      rotationZ,
+    ]);
     final file = await ArGlbPlacement.pickGlb();
     if (file == null) return null;
-    await open(modelUri: file.uri, target: target, modelSizeM: modelSizeM,
-      offsetX: offsetX, offsetY: offsetY, offsetZ: offsetZ,
-      rotationX: rotationX, rotationY: rotationY, rotationZ: rotationZ, camera: camera);
+    await open(
+      modelUri: file.uri,
+      target: target,
+      modelSizeM: modelSizeM,
+      offsetX: offsetX,
+      offsetY: offsetY,
+      offsetZ: offsetZ,
+      rotationX: rotationX,
+      rotationY: rotationY,
+      rotationZ: rotationZ,
+      camera: camera,
+    );
     return file;
   }
 
@@ -144,12 +195,27 @@ class ArVirtualTryOn {
     double rotationZ = 0,
     ArTryOnCamera camera = ArTryOnCamera.rear,
   }) async {
-    _validate(target, modelSizeM ?? defaultSize(target),
-        [offsetX, offsetY ?? 0, offsetZ ?? 0, rotationX, rotationY, rotationZ]);
+    _validate(target, modelSizeM ?? defaultSize(target), [
+      offsetX,
+      offsetY ?? 0,
+      offsetZ ?? 0,
+      rotationX,
+      rotationY,
+      rotationZ,
+    ]);
     validateModelUrl(url);
     final uri = kIsWeb ? url : await remote.downloadModel(url);
-    await open(modelUri: uri, target: target, modelSizeM: modelSizeM,
-      offsetX: offsetX, offsetY: offsetY, offsetZ: offsetZ,
-      rotationX: rotationX, rotationY: rotationY, rotationZ: rotationZ, camera: camera);
+    await open(
+      modelUri: uri,
+      target: target,
+      modelSizeM: modelSizeM,
+      offsetX: offsetX,
+      offsetY: offsetY,
+      offsetZ: offsetZ,
+      rotationX: rotationX,
+      rotationY: rotationY,
+      rotationZ: rotationZ,
+      camera: camera,
+    );
   }
 }

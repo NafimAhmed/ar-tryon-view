@@ -14,17 +14,25 @@ void main() {
       throwsArgumentError,
     );
     await expectLater(
-      ArVirtualTryOn.open(modelUri: 'content://shoe.glb',
-        target: ArTarget.bothFeet, modelSizeM: 0),
+      ArVirtualTryOn.open(
+        modelUri: 'content://shoe.glb',
+        target: ArTarget.bothFeet,
+        modelSizeM: 0,
+      ),
       throwsArgumentError,
     );
     await expectLater(
-      ArVirtualTryOn.openUrl(url: 'http://example.com/watch.glb',
-        target: ArTarget.leftWrist),
+      ArVirtualTryOn.openUrl(
+        url: 'http://example.com/watch.glb',
+        target: ArTarget.leftWrist,
+      ),
       throwsArgumentError,
     );
     await expectLater(
-      ArVirtualTryOn.open(modelUri: 'content://model.glb', target: ArTarget.wall),
+      ArVirtualTryOn.open(
+        modelUri: 'content://model.glb',
+        target: ArTarget.wall,
+      ),
       throwsUnsupportedError,
     );
   });
@@ -40,7 +48,10 @@ void main() {
       throwsArgumentError,
     );
     await expectLater(
-      ArFacePlacement.openUrl(url: 'https://example.com/model.glb', modelSizeM: 0),
+      ArFacePlacement.openUrl(
+        url: 'https://example.com/model.glb',
+        modelSizeM: 0,
+      ),
       throwsArgumentError,
     );
   });
@@ -74,29 +85,40 @@ void main() {
     expect(ArGlbPlacement.isSupported, isTrue);
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     expect(ArTryOnView.isSupported, isTrue);
-    expect(ArTryOnView.supportsFaceTracking, isFalse);
+    expect(ArTryOnView.supportsFaceTracking, isTrue);
     expect(ArGlbPlacement.isSupported, isFalse);
   });
 
-  test('rejects invalid placement arguments before invoking native code', () async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    await expectLater(ArGlbPlacement.open(modelUri: ''), throwsArgumentError);
-    await expectLater(
-      ArGlbPlacement.open(modelUri: 'content://model.glb', modelSizeM: 0),
-      throwsArgumentError,
-    );
-    await expectLater(
-      ArGlbPlacement.open(modelUri: 'content://model.glb', modelSizeM: double.nan),
-      throwsArgumentError,
-    );
-  });
+  test(
+    'rejects invalid placement arguments before invoking native code',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      await expectLater(ArGlbPlacement.open(modelUri: ''), throwsArgumentError);
+      await expectLater(
+        ArGlbPlacement.open(modelUri: 'content://model.glb', modelSizeM: 0),
+        throwsArgumentError,
+      );
+      await expectLater(
+        ArGlbPlacement.open(
+          modelUri: 'content://model.glb',
+          modelSizeM: double.nan,
+        ),
+        throwsArgumentError,
+      );
+    },
+  );
 
-  testWidgets('renders caller fallback on an unsupported platform', (tester) async {
+  testWidgets('renders caller fallback on an unsupported platform', (
+    tester,
+  ) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     try {
-      await tester.pumpWidget(ArTryOnView(
-        unsupportedBuilder: (_) => const Text('Not supported', textDirection: TextDirection.ltr),
-      ));
+      await tester.pumpWidget(
+        ArTryOnView(
+          unsupportedBuilder: (_) =>
+              const Text('Not supported', textDirection: TextDirection.ltr),
+        ),
+      );
       expect(find.text('Not supported'), findsOneWidget);
     } finally {
       debugDefaultTargetPlatformOverride = null;

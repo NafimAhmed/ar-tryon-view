@@ -3,9 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'src/web_backend_stub.dart'
-    if (dart.library.html) 'src/web_backend.dart' as browser;
+    if (dart.library.js_interop) 'src/web_backend.dart'
+    as browser;
 
 export 'ar_glb_placement.dart';
+export 'ar_ios_placement.dart';
+export 'ar_model_cache.dart';
 export 'ar_face_placement.dart';
 export 'ar_virtual_try_on.dart';
 
@@ -26,16 +29,16 @@ class ArTryOnView extends StatefulWidget {
   /// Optional fallback for unsupported platforms.
   final WidgetBuilder? unsupportedBuilder;
 
-  /// Experimental Android and browser 2D eyewear tracking. Set before creating the view.
+  /// Experimental Android, iOS and browser 2D eyewear tracking. Set before creating the view.
   /// The effect image should be tightly cropped around the glasses.
   final bool trackFace;
 
   /// Whether experimental face tracking is available on this platform.
-  static bool get supportsFaceTracking =>
-      kIsWeb || defaultTargetPlatform == TargetPlatform.android;
+  static bool get supportsFaceTracking => isSupported;
 
   /// Whether the camera preview is available on this platform.
-  static bool get isSupported => kIsWeb ||
+  static bool get isSupported =>
+      kIsWeb ||
       (defaultTargetPlatform == TargetPlatform.android ||
           defaultTargetPlatform == TargetPlatform.iOS);
 
@@ -63,9 +66,8 @@ class _ArTryOnViewState extends State<ArTryOnView> {
     if (kIsWeb) {
       return browser.webPreview(
         trackFace: widget.trackFace,
-        onCreated: (command) => widget.onCreated?.call(
-          ArTryOnController._web(command),
-        ),
+        onCreated: (command) =>
+            widget.onCreated?.call(ArTryOnController._web(command)),
       );
     }
 
@@ -100,14 +102,14 @@ class _ArTryOnViewState extends State<ArTryOnView> {
 /// Controller for the PNG camera-overlay feature.
 class ArTryOnController {
   ArTryOnController._(int id)
-      : _id = id,
-        _channel = MethodChannel('ar_tryon_view/method_$id'),
-        _webCommand = null;
+    : _id = id,
+      _channel = MethodChannel('ar_tryon_view/method_$id'),
+      _webCommand = null;
 
   ArTryOnController._web(browser.WebCommand command)
-      : _webCommand = command,
-        _id = _nextWebId--,
-        _channel = null;
+    : _webCommand = command,
+      _id = _nextWebId--,
+      _channel = null;
 
   static int _nextWebId = -1;
 
@@ -115,10 +117,9 @@ class ArTryOnController {
   final MethodChannel? _channel;
   final browser.WebCommand? _webCommand;
 
-  Future<void> _invoke(String method, [Object? argument]) =>
-      _webCommand != null
-          ? _webCommand(method, argument)
-          : _channel!.invokeMethod<void>(method, argument);
+  Future<void> _invoke(String method, [Object? argument]) => _webCommand != null
+      ? _webCommand(method, argument)
+      : _channel!.invokeMethod<void>(method, argument);
 
   int get id => _id;
 
@@ -135,7 +136,10 @@ class ArTryOnController {
   /// Loads a Flutter PNG/JPG asset and shows it over the camera preview.
   Future<void> setEffectAsset(String assetPath) async {
     final data = await rootBundle.load(assetPath);
-    final bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+    final bytes = data.buffer.asUint8List(
+      data.offsetInBytes,
+      data.lengthInBytes,
+    );
     await setEffectBytes(bytes);
   }
 

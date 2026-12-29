@@ -104,6 +104,16 @@ class ArTryonViewPlugin :
 
   override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
     when (call.method) {
+      "arCoreAvailability" -> {
+        val host = activity
+        if (host == null) {
+          result.error("NO_ACTIVITY", "Android Activity is not available.", null)
+        } else {
+          com.google.ar.core.ArCoreApk.getInstance().checkAvailabilityAsync(host) { availability ->
+            result.success(availability.name)
+          }
+        }
+      }
       "pickGlb" -> pickGlb(result)
       "openAr" -> openAr(call, result)
       "openFaceAr" -> openAr(call, result, face = true)
@@ -429,7 +439,7 @@ private class ArTryOnPlatformView(
   private fun analyzeFace(frame: ImageProxy, token: Int) {
     val mediaImage = frame.image
     val activeDetector = detector
-    if (mediaImage == null || activeDetector == null || disposed || token != generation) {
+    if (mediaImage == null || activeDetector == null || !hasEffect || disposed || token != generation) {
       frame.close()
       return
     }
